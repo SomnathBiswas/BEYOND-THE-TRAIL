@@ -1,3 +1,4 @@
+import { Haptics } from "./haptics";
 import { Effects } from "./effects";
 
 import * as T from "three";
@@ -23,6 +24,7 @@ export class Engine {
   drive = new Drive();
   model = car(this.p);
   sound = new Sound();
+  haptics = new Haptics();
   keys = new Set<string>();
   page = "home";
   active = false;
@@ -237,6 +239,7 @@ export class Engine {
     this.until = performance.now() + 3200;
   }
   recover() {
+    this.haptics.pulse("recover");
     let p = this.p,
       r = this.land.road(p.z);
     p.x = r + 256 * Math.round((p.x - r) / 256);
@@ -248,7 +251,11 @@ export class Engine {
   tick() {
     let p = this.p,
       b = this.region,
+      fallSpeed = this.drive.vy,
       d = this.drive.step(p, this.land, this.keys);
+    if (this.drive.hit) this.haptics.pulse("collision");
+    else if (fallSpeed < -6 && this.drive.vy - fallSpeed > 5)
+      this.haptics.pulse("landing");
     this.stuck = this.keys.has("w") && d < 0.01 ? this.stuck + 1 : 0;
     if (p.cycle) p.hour = mod(p.hour + p.rate / 4500, 24);
     if (p.flash && p.sky === 5 && this.timer % 540 === 539) {
@@ -276,6 +283,7 @@ export class Engine {
       p.cash += Math.ceil(n / 2);
       this.note(msg + "   +" + n + " XP");
       this.sound.tone(p, 630);
+      this.haptics.pulse("discovery");
     };
     if (Math.floor(p.dist / 100) > Math.floor((p.dist - d) / 100)) {
       p.xp += 12;
@@ -355,7 +363,10 @@ export class Engine {
     let cam = this.camera,
       width = innerWidth,
       height = innerHeight,
-      ratio = Math.min(devicePixelRatio, [0.65, 1, 1.5, 2][p.quality]);
+      ratio = Math.min(
+        devicePixelRatio,
+        [this.page === "garage" ? 1 : 0.65, 1, 1.5, 2][p.quality],
+      );
     if (
       this.renderer.getPixelRatio() !== ratio ||
       this.renderer.domElement.width !== Math.floor(width * ratio) ||
@@ -384,21 +395,33 @@ export class Engine {
         p.yaw +
         this.orbit +
         (menu
-          ? -0.83 + 0.045 * Math.sin(now * 0.00024)
+          ? (preview && [1, 2, 4, 5].includes(p.car) ? -2.22 : -0.83) +
+            0.045 * Math.sin(now * 0.00024)
           : mode === 3
             ? now * 0.00023
             : 0),
       radius = menu
         ? portrait
           ? Math.max(13, (8.7 * height) / width)
-          : Math.max(9.8, (13 * height) / width)
+          : Math.max(9.8, (13 * height) / width) *
+            (p.car === 1 || p.car === 5 || p.car === 2
+              ? 0.62
+              : p.car === 4
+                ? 0.84
+                : 1)
         : mode === 3
           ? 13
           : p.zoom *
             (portrait && !photo ? Math.max(1, (0.75 * height) / width) : 1),
       tilt = menu ? this.tilt - 0.22 : this.tilt;
     let aim = pos.clone();
-    aim.y += menu ? 1.17 : 1.25;
+    aim.y += menu
+      ? p.car === 6
+        ? 1.55
+        : p.car === 0 || p.car === 3
+          ? 1.17
+          : 0.96
+      : 1.25;
     let desired = aim
       .clone()
       .add(

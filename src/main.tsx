@@ -213,6 +213,7 @@ function App() {
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         g.keys.add(k);
+        g.haptics.pulse("control");
       }}
       onPointerUp={() => g.keys.delete(k)}
       onPointerCancel={() => g.keys.delete(k)}
@@ -573,6 +574,17 @@ function App() {
               {slider("zoom", "Chase distance", 4, 13)}
               {slider("sensitivity", "Sensitivity", 0.25, 2)}
               {toggle("mute", "Mute")}
+              {g.haptics.supported && (
+                <button
+                  className="row"
+                  onClick={() => {
+                    g.haptics.toggle();
+                    update();
+                  }}
+                >
+                  Haptics<b>{g.haptics.enabled ? "On" : "Off"}</b>
+                </button>
+              )}
               {slider("master", "Master")}
               {slider("motor", "Engine")}
               {slider("ambient", "Environment")}

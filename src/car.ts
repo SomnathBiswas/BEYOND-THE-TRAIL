@@ -90,24 +90,75 @@ export function car(p: Save) {
     if (front) m.rotation.x = Math.PI / 2;
     else m.rotation.z = Math.PI / 2;
   }
+  type Point = [number, number, number];
+  function tube(
+    color: number | string,
+    start: Point,
+    end: Point,
+    radius: number,
+  ) {
+    const a = new T.Vector3(...start),
+      b = new T.Vector3(...end);
+    const center = a.clone().lerp(b, 0.5);
+    const bar = part(
+      new T.CylinderGeometry(radius, radius, a.distanceTo(b), 8),
+      color,
+      center.x,
+      center.y,
+      center.z,
+    );
+    bar.quaternion.setFromUnitVectors(
+      new T.Vector3(0, 1, 0),
+      b.sub(a).normalize(),
+    );
+  }
+  const gold = 0xffb62f,
+    cream = 0xfff1d0;
   let wheels: T.Group[] = [];
   function wheel(x: number, y: number, z: number) {
     let g = (target = new T.Group()),
       w = big ? 0.72 : bike ? 0.19 : 0.41;
-    cyl(tire, 0, 0, 0, r * 0.966, w);
-    for (let a of [-1, 1]) {
-      cyl(silver, a * w * 0.51, 0, 0, r * 0.59, 0.024);
-      cyl(black, a * w * 0.55, 0, 0, r * 0.47, 0.03);
-      cyl(silver, a * w * 0.6, 0, 0, r * 0.16, 0.035);
-      for (let i = 0; i < 6; i++)
-        cyl(
+    if (bike) {
+      for (const [radius, thickness, color] of [
+        [0.31, 0.077, tire],
+        [0.237, 0.018, silver],
+        [0.258, 0.011, gold],
+      ]) {
+        part(
+          new T.TorusGeometry(radius, thickness, 8, 28),
+          color,
+          0,
+          0,
+          0,
+        ).rotation.y = Math.PI / 2;
+      }
+      for (let i = 0; i < 16; i++) {
+        const angle = (i * Math.PI) / 8;
+        tube(
           silver,
-          a * w * 0.6,
-          r * 0.34 * Math.cos(i * 1.047),
-          r * 0.34 * Math.sin(i * 1.047),
-          r * 0.052,
-          0.025,
+          [i % 2 ? 0.045 : -0.045, 0, 0],
+          [0, 0.235 * Math.cos(angle), 0.235 * Math.sin(angle)],
+          0.008,
         );
+      }
+      cyl(black, 0, 0, 0, 0.075, 0.15);
+      cyl(silver, 0.055, 0, 0, 0.121, 0.015);
+    } else {
+      cyl(tire, 0, 0, 0, r * 0.966, w);
+      for (let a of [-1, 1]) {
+        cyl(silver, a * w * 0.51, 0, 0, r * 0.59, 0.024);
+        cyl(black, a * w * 0.55, 0, 0, r * 0.47, 0.03);
+        cyl(silver, a * w * 0.6, 0, 0, r * 0.16, 0.035);
+        for (let i = 0; i < 6; i++)
+          cyl(
+            silver,
+            a * w * 0.6,
+            r * 0.34 * Math.cos(i * 1.047),
+            r * 0.34 * Math.sin(i * 1.047),
+            r * 0.052,
+            0.025,
+          );
+      }
     }
     for (let i = 0; i < 24; i++) {
       let a = (i * Math.PI) / 12;
@@ -130,40 +181,109 @@ export function car(p: Save) {
   for (let z of [-L, L])
     for (let x of bike ? [0] : [-W, W]) wheels.push(wheel(x, r, z));
   let h = r + (big ? 0.41 : 0.05);
-  if (!small) {
-    box(black, 0, h, 0, 1.62, 0.32, 2 * L + 0.8);
-    box(
-      c,
-      0,
-      h + 0.38,
-      0,
-      bug ? 1.53 : 1.97,
-      bug ? 0.42 : 0.68,
-      2 * L + 1.26,
-      0,
-      0.13,
-    );
-    let cab = pick ? -0.39 : bug ? 0.05 : 0.41,
-      len = pick ? 1.87 : bug ? 1.78 : 2.92;
-    if (!bug) box(glass, 0, h + 1.08, cab, 1.79, 0.84, len, 0, 0.16);
-    if (bug) {
-      for (let a of [-1, 1]) {
-        box(black, a * 0.44, h + 1.01, 0.35, 0.56, 0.78, 0.21, -0.15, 0.1);
-        for (let b of [-1, 1])
-          box(
-            black,
-            a * 0.81,
-            h + 1.12,
-            cab + b * 0.96,
-            0.12,
-            1.35,
-            0.12,
-            b * 0.45,
-          );
+  // Open double wishbones and angled dampers on the exposed axles.
+  if (bug || big || k === 2) {
+    for (const side of [-1, 1])
+      for (const end of [-1, 1]) {
+        const hub: Point = [side * W, r, end * L];
+        for (const offset of [-0.28, 0.28])
+          tube(black, [0, h, end * L + offset], hub, 0.062);
+        const mount: Point = [
+          side * W * 0.52,
+          h + (big ? 0.57 : 0.38),
+          end * L * 0.81,
+        ];
+        tube(silver, hub, mount, 0.045);
+        tube(
+          gold,
+          mount,
+          [side * W * 0.77, (mount[1] + r) / 2, end * L * 0.91],
+          0.078,
+        );
       }
-      box(black, 0, h + 1.6, 0, 1.84, 0.1, 1.53);
-    } else box(black, 0, h + 1.52, cab, 1.98, 0.16, len + 0.08, 0, 0.07);
-    if (pick) box(black, 0, h + 0.72, 1.33, 1.68, 0.07, 1.38);
+  }
+  if (bug) {
+    box(black, 0, 0.45, 0, 1.38, 0.23, 2.76, 0, 0.09);
+    box(c, 0, 0.81, -1.16, 1.28, 0.29, 1.23, -0.23, 0.12);
+    box(black, 0, 0.97, -1.16, 0.45, 0.045, 1.13, -0.23);
+    box(black, 0, 1.82, 0, 1.55, 0.095, 1.17, 0, 0.04);
+    box(silver, 0, 0.79, 1.24, 1.06, 0.61, 0.71, 0, 0.1);
+    for (let j = 0; j < 5; j++)
+      box(black, 0, 0.68 + j * 0.078, 1.6, 0.88, 0.045, 0.07);
+    for (const side of [-1, 1]) {
+      const x = 0.73 * side;
+      box(c, x, 0.73, 0, 0.14, 0.48, 1.84, -0.08, 0.055);
+      box(cream, x * 1.1, 0.77, 0, 0.019, 0.074, 1.57, -0.08);
+      tube(black, [x, 0.54, -1.67], [x, 1.8, -0.51], 0.058);
+      tube(black, [x, 1.8, 0.48], [x, 0.57, 1.8], 0.061);
+      tube(c, [x, 1.8, 0.48], [x, 0.52, 0.59], 0.067);
+      tube(black, [x, 1.8, 0.48], [-x, 0.65, 0.6], 0.043);
+      tube(black, [x, 1.8, -0.51], [x, 1.8, 0.48], 0.054);
+      tube(black, [x, 0.98, 0.59], [x, 0.56, -0.8], 0.041);
+      box(black, side * 0.36, 1.04, 0.29, 0.56, 0.94, 0.24, -0.18, 0.1);
+      box(c, side * 0.36, 1.36, 0.22, 0.39, 0.09, 0.24, -0.18);
+      box(black, side * 0.36, 0.69, -0.08, 0.54, 0.18, 0.63, 0, 0.07);
+      cyl(silver, side * 0.43, 0.54, 1.74, 0.124, 0.46, true);
+      cyl(tire, side * 0.43, 0.54, 1.98, 0.089, 0.025, true);
+      cyl(cream, side * 0.47, 0.74, -1.78, 0.116, 0.14, true);
+      for (const x of [0.16, 0.46]) {
+        cyl(black, side * x, 1.97, -0.47, 0.135, 0.17, true);
+        cyl(cream, side * x, 1.97, -0.56, 0.105, 0.02, true);
+      }
+      for (const end of [-1, 1])
+        tube(black, [x, 0.55, end * 1.34], [x, 0.92, end * 1.99], 0.049);
+    }
+    for (const end of [-1, 1])
+      tube(black, [-0.83, 0.92, end * 1.99], [0.83, 0.92, end * 1.99], 0.06);
+    if (p.spare) {
+      const spare = wheel(0, 1.23, 1.31);
+      spare.rotation.set(0, 0, Math.PI / 2);
+      root.add(spare);
+    }
+  } else if (!small) {
+    box(black, 0, h, 0, 1.62, 0.32, 2 * L + 0.8);
+    box(c, 0, h + 0.38, 0, 1.97, 0.68, 2 * L + 1.26, 0, 0.13);
+    const cab = pick || big ? -0.39 : 0.41,
+      len = pick || big ? 1.87 : 2.92;
+    box(glass, 0, h + 1.08, cab, 1.79, 0.84, len, 0, 0.16);
+    box(black, 0, h + 1.52, cab, 1.98, 0.16, len + 0.08, 0, 0.07);
+    if (pick || big) {
+      const bed = L + 0.63 - 0.56;
+      box(black, 0, h + 0.72, 0.56 + bed / 2, 1.84, 0.07, bed);
+      for (let i = -4; i <= 4; i++)
+        box(0x41464a, i * 0.18, h + 0.77, 0.56 + bed / 2, 0.06, 0.05, bed);
+      box(c, 0, h + 0.86, L + 0.56, 1.89, 0.37, 0.14);
+      box(black, 0, h + 0.89, L + 0.64, 0.41, 0.08, 0.04);
+      for (const side of [-1, 1]) {
+        box(c, 0.91 * side, h + 0.86, 0.56 + bed / 2, 0.15, 0.38, bed);
+        box(black, 0.91 * side, h + 1.07, 0.56 + bed / 2, 0.17, 0.065, bed);
+        tube(
+          silver,
+          [0.76 * side, h + 1.44, 0.6],
+          [0.76 * side, h + 1.04, 1.3],
+          0.053,
+        );
+        box(cream, 0.986 * side, h + 0.47, 0, 0.025, 0.105, 2 * L + 1.02);
+        if (big) {
+          tube(
+            silver,
+            [side * 0.96, h + 0.62, 0.78],
+            [side * 0.96, h + 1.97, 0.78],
+            0.102,
+          );
+          for (let j = 0; j < 3; j++)
+            cyl(
+              silver,
+              side * (0.19 + 0.26 * j),
+              h + 1.71,
+              -1.23,
+              0.118,
+              0.21,
+              true,
+            );
+        }
+      }
+    }
     for (let a of [-1, 1]) {
       for (let b of [-1, 1]) {
         box(black, a * W, h + 0.47, b * L, 0.46, 0.22, 1.33, 0, 0.1);
@@ -200,7 +320,7 @@ export function car(p: Save) {
     for (let i = -3; i <= 3; i++)
       box(black, i * 0.15, h + 0.38, -L - 0.637, 0.077, 0.35, 0.05);
     box(0xffd376, 0, h + 0.15, L + 0.65, 0.51, 0.16, 0.055);
-    if (p.rack && !bug) {
+    if (p.rack) {
       for (let a of [-1, 1])
         box(black, a * 0.78, h + 1.7, cab, 0.075, 0.16, len * 0.88);
       for (let i = -2; i <= 2; i++)
@@ -215,24 +335,92 @@ export function car(p: Save) {
       root.add(spare);
     }
   } else {
-    if (k === 5) {
-      box(glass, 0, 1.29, -0.76, 0.54, 0.47, 0.075, 0.29);
-      box(black, 0, 1.17, 0.81, 0.65, 0.55, 0.47, 0, 0.08);
+    if (bike) {
+      box(c, 0, 0.91, -0.79, 0.24, 0.086, 0.68, -0.12, 0.039);
+      box(c, 0, 0.93, 0.64, 0.32, 0.095, 0.68, 0.18, 0.04);
+      box(c, 0, 0.94, -0.26, 0.45, 0.37, 0.58, -0.23, 0.14);
+      cyl(black, 0, 0.54, 0, 0.208, 0.44);
+      for (const side of [-1, 1]) {
+        const x = side * 0.12;
+        tube(gold, [x, r, -L], [x, 1.18, -0.49], 0.043);
+        tube(black, [x, r, L], [x, 0.55, -0.22], 0.048);
+        tube(c, [x, 0.55, -0.22], [x, 0.94, 0.49], 0.043);
+        cyl(silver, side * 0.23, 0.54, 0, 0.138, 0.032);
+        tube(silver, [x, 0.52, 0.13], [side * 0.22, 0.83, 0.86], 0.059);
+        cyl(black, side * 0.22, 0.83, 0.86, 0.047, 0.065, true);
+        if (k === 5) {
+          box(0x596367, side * 0.381, 0.87, 0.59, 0.32, 0.48, 0.59, 0, 0.064);
+          box(silver, side * 0.381, 1.09, 0.59, 0.34, 0.076, 0.61);
+          box(gold, side * 0.38, 0.93, 0.891, 0.21, 0.047, 0.02);
+          tube(
+            black,
+            [side * 0.31, 1.16, -0.54],
+            [side * 0.43, 1.39, -0.61],
+            0.014,
+          );
+          box(glass, side * 0.43, 1.39, -0.61, 0.15, 0.097, 0.05, 0, 0.02);
+        }
+      }
+      if (k === 5) {
+        box(glass, 0, 1.29, -0.76, 0.54, 0.47, 0.075, 0.29);
+        box(black, 0, 1.17, 0.81, 0.65, 0.48, 0.47, 0, 0.08);
+        box(silver, 0, 1.36, 0.81, 0.67, 0.09, 0.49);
+        box(0xe34d31, 0, 1.24, 1.05, 0.48, 0.048, 0.019);
+      }
+    } else {
+      box(black, 0, 0.64, -0.8, 1.04, 0.42, 0.29, 0, 0.09);
+      for (const side of [-1, 1]) {
+        box(cream, side * 0.35, 0.71, -0.95, 0.24, 0.105, 0.048);
+        box(black, side * 0.55, 0.45, 0, 0.38, 0.107, 0.82);
+        tube(
+          silver,
+          [side * 0.55, 0.34, -0.94],
+          [side * 0.55, 0.74, -1.08],
+          0.044,
+        );
+        for (const end of [-1, 1]) {
+          tube(
+            black,
+            [side * 0.54, 0.94, 0.58 * end],
+            [side * 0.54, 0.94, 1.05 * end],
+            0.032,
+          );
+          for (let j = 0; j < 4; j++)
+            box(black, 0, 0.94, end * (0.58 + j * 0.15), 1.14, 0.052, 0.062);
+        }
+      }
+      tube(silver, [-0.55, 0.74, -1.08], [0.55, 0.74, -1.08], 0.043);
     }
-    box(c, 0, 0.65, 0, bike ? 0.39 : 1.21, 0.42, 1.51, 0.12, 0.14);
+    box(c, 0, 0.65, 0, bike ? 0.39 : 0.63, 0.42, 1.51, 0.12, 0.14);
     box(black, 0, 0.91, 0.27, 0.42, 0.15, 0.94);
     for (let a of [-1, 1]) {
-      box(silver, a * 0.12, 0.75, -0.64, 0.06, 0.96, 0.07, 0.3);
-      box(black, a * 0.23, 0.8, 0.04, 0.17, 0.64, 0.23, 0.36);
-      box(0x344259, a * 0.21, 1.28, -0.26, 0.15, 0.16, 0.64, 0.4);
+      tube(0x243547, [a * 0.21, 1.49, -0.04], [a * 0.34, 1.24, -0.27], 0.092);
+      tube(cream, [a * 0.34, 1.24, -0.27], [a * 0.38, 1.15, -0.55], 0.074);
+      box(black, a * 0.38, 1.15, -0.55, 0.146, 0.135, 0.15, 0, 0.05);
+      box(
+        black,
+        a * (bike ? 0.26 : 0.42),
+        0.55,
+        -0.045,
+        0.18,
+        0.23,
+        0.34,
+        0,
+        0.049,
+      );
+      box(black, a * (bike ? 0.23 : 0.39), 0.8, 0.04, 0.17, 0.64, 0.23, 0.36);
+
       if (!bike)
         for (let b of [-1, 1])
           box(c, a * 0.55, 0.8, b * 0.72, 0.45, 0.13, 0.88, 0, 0.06);
-      if (k === 5) box(0x7c755c, a * 0.34, 0.88, 0.56, 0.28, 0.5, 0.58);
     }
     box(c, 0, 1.29, 0.03, 0.53, 0.65, 0.35, -0.22, 0.12);
     box(0xffecd7, 0, 1.83, -0.09, 0.49, 0.5, 0.54, 0, 0.19);
     box(glass, 0, 1.84, -0.26, 0.51, 0.2, 0.29, 0, 0.08);
+    box(black, 0, 1.83, -0.085, 0.5, 0.127, 0.55, 0, 0.055);
+    box(c, 0, 1.995, -0.38, 0.51, 0.047, 0.33, 0.13, 0.021);
+    box(0x273943, 0, 1.32, 0.222, 0.38, 0.48, 0.17, -0.22, 0.078);
+    box(cream, 0, 1.35, 0.31, 0.29, 0.063, 0.022, -0.22);
     box(black, 0, 1.15, -0.55, 1, 0.07, 0.07);
     box(0xffffdc, 0, 1, -0.77, 0.22, 0.2, 0.12);
     box(0xff2222, 0, 0.85, 0.77, 0.18, 0.09, 0.09);
