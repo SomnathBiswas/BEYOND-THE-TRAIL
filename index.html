@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta charset="utf-8" />
     <meta
       name="viewport"
@@ -25,6 +26,22 @@
     </style>
   </head>
   <body>
+    <aside id="rotate" hidden role="status">
+      <svg
+        width="84"
+        height="64"
+        viewBox="0 0 84 64"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="4"
+      >
+        <rect x="4" y="12" width="76" height="42" rx="8" />
+        <path d="M70 27v12M17 43l14-18 10 12 7-8 12 14" />
+      </svg>
+      <h2>Rotate your device</h2>
+      <p>Turn your screen sideways to play Beyond the Trail.</p>
+      <button hidden>Enter landscape fullscreen</button>
+    </aside>
     <canvas id="world"></canvas>
     <div id="root"><div id="loading">PREPARING THE TRAIL…</div></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -25,7 +25,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | M | Expand or close map. Tap the expanded map to add or clear a pin |
 | P / Esc | Photo mode / pause or return |
 
-Touch controls appear on coarse pointers and narrow screens. Hold the arrows to drive and P to brake. Landscape is recommended. In photo mode drag the scenery and choose Capture photo for a PNG without the interface.
+Touch controls appear on coarse pointers and narrow screens. Hold the arrows to drive and P to brake. Landscape is required on phones and tablets. Turning upright pauses gameplay. Rotate back and tap Resume. In photo mode drag the scenery and choose Capture photo for a PNG without the interface.
 
 ## Progress
 

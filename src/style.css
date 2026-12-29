@@ -705,3 +705,25 @@ section button {
     font-variant-emoji: text;
   }
 }
+
+#rotate:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 18px;
+  padding: 24px;
+  background: radial-gradient(ellipse at top, #345946, #112328 80%);
+}
+#rotate svg {
+  color: var(--gold);
+}
+#rotate p {
+  max-width: 270px;
+}
+#rotate button[hidden] {
+  display: none;
+}

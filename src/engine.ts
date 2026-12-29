@@ -46,7 +46,38 @@ export class Engine {
   stuck = 0;
   paint = 0;
   rainClock = 0;
+  private portraitGate = matchMedia(
+    "(orientation: portrait) and (any-pointer: coarse), (orientation: portrait) and (max-width: 720px)",
+  );
   constructor() {
+    const gate = document.getElementById("rotate")!;
+    const fullscreen = gate.querySelector("button")!;
+    const orientation = screen.orientation as ScreenOrientation & {
+      lock?: (mode: string) => Promise<void>;
+    };
+    fullscreen.hidden = !document.fullscreenEnabled || !orientation?.lock;
+    fullscreen.onclick = async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+        await orientation.lock!("landscape");
+      } catch {
+        fullscreen.hidden = true;
+        if (document.fullscreenElement) await document.exitFullscreen();
+      }
+    };
+    const checkOrientation = () => {
+      const blocked = this.portraitGate.matches;
+      gate.hidden = !blocked;
+      document.getElementById("root")!.inert = blocked;
+      this.keys.clear();
+      if (blocked && this.page === "play") {
+        this.go("pause");
+        this.sound.update(this.p, 0, false);
+        this.save();
+      }
+    };
+    this.portraitGate.addEventListener("change", checkOrientation);
+    checkOrientation();
     this.scene.add(this.land.root, this.model.root);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFShadowMap;
@@ -60,6 +91,7 @@ export class Engine {
       }
     };
     window.onkeydown = (e) => {
+      if (this.portraitGate.matches) return;
       if (
         e.repeat ||
         (e.target instanceof HTMLInputElement && e.key !== "Escape")
@@ -271,6 +303,11 @@ export class Engine {
         }
   }
   loop = (now: number) => {
+    if (this.portraitGate.matches) {
+      this.last = now;
+      requestAnimationFrame(this.loop);
+      return;
+    }
     let dt = Math.min(0.15, (now - this.last) / 1000);
     this.last = now;
     let p = this.p,

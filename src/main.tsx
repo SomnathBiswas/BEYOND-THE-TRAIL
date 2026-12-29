@@ -630,7 +630,7 @@ function App() {
               </p>
               <p>
                 On touchscreens, hold the arrows to drive and P to brake. Use
-                landscape for a wider view.
+                landscape orientation to play.
               </p>
             </>
           )}

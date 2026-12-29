@@ -1,0 +1,9 @@
+{
+  "name": "Beyond the Trail",
+  "short_name": "Beyond the Trail",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#152925",
+  "theme_color": "#152925"
+}
