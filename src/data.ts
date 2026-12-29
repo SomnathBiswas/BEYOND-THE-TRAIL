@@ -1,0 +1,119 @@
+export const regions = [
+  "Alpine Forest",
+  "Golden Countryside",
+  "Desert Canyon",
+  "Snowy Peaks",
+  "Tropical Wilds",
+  "Rocky Highlands",
+];
+export const weather = [
+  "Sunny",
+  "Partly cloudy",
+  "Overcast",
+  "Light rain",
+  "Heavy rain",
+  "Thunderstorm",
+  "Fog",
+  "Snowfall",
+  "Sandstorm",
+];
+export const vehicles = [
+  "Jeep",
+  "Dirt Bike",
+  "ATV",
+  "Pickup Truck",
+  "Buggy",
+  "Adventure Bike",
+  "Monster Truck",
+].map((name, i) => ({
+  name,
+  level: [1, 1, 2, 3, 5, 7, 10][i],
+  speed: [27, 36, 29, 31, 42, 38, 30][i],
+  accel: [8, 12, 10, 7, 13, 10, 9][i],
+  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6][i],
+  grip: [9, 6, 7, 8, 6, 7, 8][i],
+  clearance: [34, 30, 25, 28, 24, 32, 70][i],
+  traction: [95, 78, 81, 85, 83, 76, 99][i],
+  mass: [1600, 140, 380, 2200, 800, 220, 4000][i],
+  spring: [19, 26, 22, 16, 21, 24, 14][i],
+}));
+export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const mod = (v: number, n: number) => ((v % n) + n) % n;
+export function fresh() {
+  return {
+    version: 1,
+    started: false,
+    seed: 42,
+    x: 0,
+    z: 0,
+    yaw: 0,
+    car: 0,
+    color: "#f36521",
+    rack: true,
+    spare: true,
+    hour: 16.8,
+    cycle: true,
+    rate: 1,
+    sky: 0,
+    intensity: 1,
+    wind: 1,
+    fog: 1,
+    auto: false,
+    flash: false,
+    quality: innerWidth < 800 ? 0 : 1,
+    fov: 62,
+    sensitivity: 1,
+    zoom: 7,
+    master: 0.45,
+    motor: 0.6,
+    ambient: 0.6,
+    mute: false,
+    dist: 0,
+    mud: 0,
+    wild: 0,
+    xp: 0,
+    cash: 0,
+    seen: {} as Record<string, string>,
+    badges: [] as string[],
+    challenge: true,
+  };
+}
+export type Save = ReturnType<typeof fresh>;
+export function read(box: boolean) {
+  let p = fresh();
+  try {
+    let q = JSON.parse(localStorage.getItem("trail1" + box) || "null");
+    if (
+      q?.version === 1 &&
+      Object.keys(p).every(
+        (k) =>
+          typeof q[k] === typeof p[k as keyof Save] &&
+          (typeof q[k] !== "number" || Number.isFinite(q[k])),
+      ) &&
+      vehicles[q.car] &&
+      weather[q.sky] &&
+      Array.isArray(q.badges) &&
+      q.seen &&
+      [0, 1, 2, 3].includes(q.quality)
+    )
+      return q as Save;
+  } catch {}
+  return p;
+}
+export const level = (p: Save) => Math.floor(p.xp / 200) + 1;
+export function awards(p: Save) {
+  let ids = Object.keys(p.seen),
+    places = ids.filter((i) => i.includes(":"));
+  return {
+    "First Mile": p.dist >= 1000,
+    "Into the Wild": places.length >= 5,
+    "Mountain Goat": p.seen.high,
+    "Mud Master": p.mud >= 2000,
+    "Night Rider": p.hour < 5,
+    "Desert Explorer": places.filter((i) => p.seen[i] === "2").length >= 3,
+    "Road Less Traveled": p.wild >= 10000,
+    "Storm Chaser": p.sky === 5,
+    "Long Haul": p.dist >= 100000,
+    "World Wanderer": regions.every((_, i) => p.seen["b" + i]),
+  };
+}

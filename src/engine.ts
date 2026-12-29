@@ -1,0 +1,412 @@
+import { Effects } from "./effects";
+
+import * as T from "three";
+import { Land } from "./world";
+import { car } from "./car";
+import { Sound } from "./audio";
+import { Drive } from "./drive";
+import { Sky } from "./sky";
+import { read, fresh, vehicles, regions, awards, clamp, mod } from "./data";
+export class Engine {
+  scene = new T.Scene();
+  camera = new T.PerspectiveCamera(60, 1, 0.05, 900);
+  renderer = new T.WebGLRenderer({
+    canvas: document.querySelector("canvas")!,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  effects = new Effects(this.scene);
+  sky = new Sky(this.scene);
+  p = read(false);
+  box = false;
+  land = new Land(this.p.seed);
+  drive = new Drive();
+  model = car(this.p);
+  sound = new Sound();
+  keys = new Set<string>();
+  page = "home";
+  active = false;
+  start = 0;
+  session = 0;
+  mode = 0;
+  orbit = 0;
+  tilt = 0.29;
+  lights: boolean | null = null;
+  map = false;
+  point?: number[];
+  toast = "";
+  until = 0;
+  refresh = () => {};
+  fps = 0;
+  frames = 0;
+  stamp = 0;
+  last = 0;
+  acc = 0;
+  timer = 0;
+  stuck = 0;
+  paint = 0;
+  rainClock = 0;
+  constructor() {
+    this.scene.add(this.land.root, this.model.root);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = T.PCFShadowMap;
+    this.reset();
+    let canvas = this.renderer.domElement;
+    canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId);
+    canvas.onpointermove = (e) => {
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        this.orbit -= e.movementX * 0.008 * this.p.sensitivity;
+        this.tilt = clamp(this.tilt + e.movementY * 0.005, 0.04, 1.45);
+      }
+    };
+    window.onkeydown = (e) => {
+      if (
+        e.repeat ||
+        (e.target instanceof HTMLInputElement && e.key !== "Escape")
+      )
+        return;
+      let key = this.key(e.key);
+      if (key === "escape") {
+        this.go(this.page === "play" ? "pause" : this.active ? "play" : "home");
+        return;
+      }
+      if (this.page === "photo" && key === "p") this.go("play");
+      if (this.page !== "play") return;
+      this.action(key);
+      if (this.page === "play") this.keys.add(key);
+    };
+    window.onkeyup = (e) => this.keys.delete(this.key(e.key));
+    window.onblur = () => {
+      this.keys.clear();
+      if (this.page === "play") this.go("pause");
+    };
+    document.onvisibilitychange = () => {
+      if (document.hidden) {
+        if (this.page === "play") this.go("pause");
+        this.save();
+      }
+    };
+    window.onpagehide = () => this.save();
+    requestAnimationFrame(this.loop);
+  }
+  key(k: string) {
+    return (
+      (
+        {
+          ArrowUp: "w",
+          ArrowDown: "s",
+          ArrowLeft: "a",
+          ArrowRight: "d",
+        } as Record<string, string>
+      )[k] || k.toLowerCase()
+    );
+  }
+  action(key: string) {
+    if (key === "c") {
+      this.mode = (this.mode + 1) % 4;
+      this.orbit = 0;
+      this.tilt = 0.29;
+    }
+    if (key === "p") this.go("photo");
+    if (key === "m") this.map = !this.map;
+    if (key === "l") this.lights = !(this.lights ?? this.night);
+    if (key === "h") this.sound.tone(this.p);
+    if (key === "r") this.recover();
+  }
+  get night() {
+    return this.p.hour < 6.6 || this.p.hour > 17.8;
+  }
+  get region() {
+    return this.land.biome(this.p.x, this.p.z);
+  }
+  get allowed() {
+    return this.box || this.p.xp >= (vehicles[this.p.car].level - 1) * 200;
+  }
+  go(page: string) {
+    this.keys.clear();
+    this.orbit = 0;
+    this.tilt = 0.29;
+    if (!this.allowed) {
+      this.p.car = read(this.box).car;
+      this.change();
+    }
+    if (page === "home" && this.land.seed !== this.p.seed)
+      this.p.seed = this.land.seed;
+    this.page = page;
+    this.refresh();
+  }
+  reset() {
+    this.drive.reset(this.p, this.land);
+    this.land.stream(this.p.x, this.p.z, this.p.quality);
+  }
+  change() {
+    this.scene.remove(this.model.root);
+    this.model.root.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.geometry.dispose();
+        o.material.dispose();
+      }
+    });
+    this.model = car(this.p);
+    this.scene.add(this.model.root);
+    this.reset();
+    this.refresh();
+  }
+  switchBox() {
+    this.save();
+    this.box = !this.box;
+    this.p = read(this.box);
+    this.load();
+  }
+  load() {
+    this.land.clear();
+    this.land.seed = this.p.seed;
+    this.change();
+    this.session = 0;
+    this.point = undefined;
+  }
+  begin(newGame = false) {
+    if (!this.allowed) return;
+    this.sound.start();
+    if (newGame || !this.p.started) {
+      let p = this.p;
+      p.x = 0;
+      p.z = -this.start * 820;
+      p.x = this.land.road(p.z);
+      p.yaw = -0.5;
+      this.load();
+    }
+    this.mode = 0;
+    this.lights = null;
+    this.active = this.p.started = true;
+    this.go("play");
+    this.save();
+  }
+  wipe() {
+    this.p = fresh();
+    this.active = false;
+    this.load();
+    this.save();
+    this.go("home");
+  }
+  save() {
+    try {
+      if (this.allowed)
+        localStorage.setItem(
+          "trail1" + this.box,
+          JSON.stringify({ ...this.p, seed: this.land.seed }),
+        );
+    } catch {
+      this.note("Local storage unavailable");
+    }
+  }
+  note(s: string) {
+    this.toast = s;
+    this.until = performance.now() + 3200;
+  }
+  recover() {
+    let p = this.p,
+      r = this.land.road(p.z);
+    p.x = r + 256 * Math.round((p.x - r) / 256);
+    p.yaw = 0;
+    this.reset();
+    this.stuck = 0;
+    this.go("play");
+  }
+  tick() {
+    let p = this.p,
+      b = this.region,
+      d = this.drive.step(p, this.land, this.keys);
+    this.stuck = this.keys.has("w") && d < 0.01 ? this.stuck + 1 : 0;
+    if (p.cycle) p.hour = mod(p.hour + p.rate / 4500, 24);
+    if (p.flash && p.sky === 5 && this.timer % 540 === 539) {
+      this.sky.bolt = 0.22;
+      this.sound.tone(p, 45);
+    }
+    if (p.auto && ++this.rainClock > 5400) {
+      p.sky = [0, 1, 2, b === 2 ? 8 : b === 3 ? 7 : 3, 6][
+        Math.floor(Math.random() * 5)
+      ];
+      this.rainClock = 0;
+    }
+    if (this.drive.hit && this.timer % 18 === 0) this.sound.tone(p, 61);
+    this.timer++;
+    if (this.timer % 600 === 0) this.save();
+    if (!d) return;
+    this.session += d;
+    p.dist += d;
+    if (this.land.path(p.x, p.z) > 4) {
+      p.wild += d;
+      if (p.sky >= 3 && p.sky <= 5) p.mud += d;
+    }
+    let reward = (n: number, msg: string) => {
+      p.xp += n;
+      p.cash += Math.ceil(n / 2);
+      this.note(msg + "   +" + n + " XP");
+      this.sound.tone(p, 630);
+    };
+    if (Math.floor(p.dist / 100) > Math.floor((p.dist - d) / 100)) {
+      p.xp += 12;
+      p.cash += 4;
+    }
+    if (!p.seen["b" + b]) {
+      p.seen["b" + b] = "yes";
+      reward(40, regions[b]);
+    }
+    let l = this.land.site(Math.round(p.x / 256), Math.round((p.z + 86) / 256));
+    if (!p.seen[l.id] && Math.hypot(p.x - l.x, p.z - l.z) < 19) {
+      p.seen[l.id] = String(l.b);
+      if (l.b === 3 && l.name.endsWith("Lookout")) p.seen.high = "yes";
+      reward(100, "Discovered · " + l.name);
+    }
+    if (p.challenge && this.session >= 5000) {
+      p.challenge = false;
+      reward(150, "Five kilometre trek");
+    }
+    if (this.timer % 30 === 0)
+      for (let [name, ok] of Object.entries(awards(p)))
+        if (ok && !p.badges.includes(name)) {
+          p.badges.push(name);
+          reward(60, name);
+        }
+  }
+  loop = (now: number) => {
+    let dt = Math.min(0.15, (now - this.last) / 1000);
+    this.last = now;
+    let p = this.p,
+      t = this.land,
+      d = this.drive,
+      m = this.model,
+      play = this.page === "play",
+      photo = this.page === "photo",
+      menu = !this.active || this.page === "garage";
+    if (play) {
+      this.acc += dt;
+      while (this.acc >= 1 / 60) {
+        this.tick();
+        this.acc -= 1 / 60;
+      }
+    }
+    m.brake.color.set(
+      this.keys.has("s") || this.keys.has(" ") ? 0xff705c : 0xb62010,
+    );
+    this.sound.update(p, Math.abs(d.speed), play);
+    t.stream(p.x, p.z, p.quality);
+    let pos = m.root.position.set(p.x - t.ox, d.y, p.z - t.oz);
+    m.root.rotation.set(d.pitch, -p.yaw, d.roll, "YXZ");
+    m.body.position.y =
+      Math.sin(now * 0.016) * 0.0015 - Math.abs(d.steer) * 0.025;
+    for (let w of m.wheels) {
+      let l = w.position.x,
+        f = -w.position.z,
+        a = Math.sin(p.yaw),
+        c = Math.cos(p.yaw);
+      w.position.y =
+        m.r +
+        clamp(
+          t.ground(p.x + a * f + c * l, p.z - c * f + a * l) -
+            d.y -
+            f * Math.sin(d.pitch) -
+            l * Math.sin(d.roll),
+          -0.16,
+          0.16,
+        );
+      w.rotation.order = "YXZ";
+      if (play) w.rotation.x -= (d.speed * dt) / m.r;
+      w.rotation.y = f > 0 ? -d.steer * 0.43 : 0;
+    }
+    let cam = this.camera,
+      width = innerWidth,
+      height = innerHeight,
+      ratio = Math.min(devicePixelRatio, [0.65, 1, 1.5, 2][p.quality]);
+    if (
+      this.renderer.getPixelRatio() !== ratio ||
+      this.renderer.domElement.width !== Math.floor(width * ratio) ||
+      this.renderer.domElement.height !== Math.floor(height * ratio)
+    ) {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(width, height);
+    }
+    let mode = menu || photo ? 0 : this.mode;
+    cam.aspect = width / height;
+    cam.fov = menu ? 40 : p.fov;
+    cam.clearViewOffset();
+    let portrait = width < 720;
+    if (menu)
+      cam.setViewOffset(
+        width,
+        height,
+        portrait ? 0 : -width * 0.19,
+        portrait ? height * 0.105 : 0,
+        width,
+        height,
+      );
+    cam.updateProjectionMatrix();
+    let a =
+        p.yaw +
+        this.orbit +
+        (menu
+          ? -0.83 + 0.045 * Math.sin(now * 0.00024)
+          : mode === 3
+            ? now * 0.00023
+            : 0),
+      radius = menu ? (portrait ? 11 : 9.8) : mode === 3 ? 13 : p.zoom,
+      tilt = menu ? this.tilt - 0.22 : this.tilt;
+    let aim = pos.clone();
+    aim.y += menu ? 1.17 : 1.25;
+    let desired = aim
+      .clone()
+      .add(
+        new T.Vector3(
+          -Math.sin(a) * Math.cos(tilt),
+          Math.sin(tilt),
+          Math.cos(a) * Math.cos(tilt),
+        ).multiplyScalar(radius),
+      );
+    desired.y = Math.max(
+      desired.y,
+      t.ground(desired.x + t.ox, desired.z + t.oz) + 0.55,
+    );
+    m.root.visible = mode !== 1;
+    if (mode === 1 || mode === 2) {
+      desired
+        .copy(pos)
+        .add(
+          new T.Vector3(
+            0,
+            mode === 1 ? 1.7 : 1.45,
+            mode === 1 ? 0 : -m.L - 0.75,
+          ).applyQuaternion(m.root.quaternion),
+        );
+      aim
+        .copy(desired)
+        .add(
+          new T.Vector3(Math.sin(a), Math.sin(d.pitch) - 0.065, -Math.cos(a)),
+        );
+    }
+    cam.position.lerp(desired, play && mode === 0 ? 1 - Math.exp(-11 * dt) : 1);
+    cam.lookAt(aim);
+    this.sky.update(p, cam, pos, dt, this.lights ?? this.night, p.yaw);
+    if (!menu && mode === 0 && !photo) {
+      for (let i = 1; i < 10; i++) {
+        let sample = aim.clone().lerp(cam.position, i / 10);
+        let diff = t.ground(sample.x + t.ox, sample.z + t.oz) + 0.4 - sample.y;
+        if (diff > 0) cam.position.y += (diff * 10) / i;
+      }
+      cam.lookAt(aim);
+    }
+    this.effects.update(p, t, d.y, d.speed, play ? dt : 0);
+    this.renderer.render(this.scene, cam);
+    this.frames++;
+    if (now - this.stamp > 1000) {
+      this.fps = Math.round((this.frames * 1000) / (now - this.stamp));
+      this.frames = 0;
+      this.stamp = now;
+    }
+    if (now - this.paint > 120) {
+      this.refresh();
+      this.paint = now;
+    }
+    requestAnimationFrame(this.loop);
+  };
+}

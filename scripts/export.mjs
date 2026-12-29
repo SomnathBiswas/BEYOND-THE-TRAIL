@@ -1,0 +1,32 @@
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { writeFile } from "node:fs/promises";
+import { car } from "../src/car.ts";
+import { vehicles } from "../src/data.ts";
+globalThis.FileReader = class {
+  async readAsArrayBuffer(blob) {
+    this.result = await blob.arrayBuffer();
+    this.onloadend();
+  }
+};
+for (let [i, v] of vehicles.entries()) {
+  let { root, wheels, body } = car({
+    car: i,
+    color: "#f36521",
+    rack: true,
+    spare: true,
+  });
+  body.name = "Body";
+  let tire = mergeVertices(wheels[0].children[0].geometry);
+  wheels.forEach((w, j) => {
+    w.name = "Wheel" + j;
+    w.children[0].geometry = tire;
+    w.children[0].material = wheels[0].children[0].material;
+  });
+  body.children[0].geometry = mergeVertices(body.children[0].geometry);
+  let data = await new GLTFExporter().parseAsync(root, { binary: true });
+  await writeFile(
+    "assets/" + v.name.replaceAll(" ", "-") + ".glb",
+    new Uint8Array(data),
+  );
+}

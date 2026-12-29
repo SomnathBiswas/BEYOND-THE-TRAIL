@@ -1,0 +1,26 @@
+# Validation
+
+Node 24.22.3, npm, Linux and headless Chromium with software WebGL2 (SwiftShader).
+
+- Clean npm ci using a separate directory and the project lockfile passed.
+- npm test passed five tests covering all seven GLB exports, seed and grid consistency, all six spawn regions, forward/brake/reverse for seven vehicles, Rapier obstacle contact and fallback saves.
+- npm run build passed TypeScript and Vite. Bundler warnings include the large JavaScript bundle and ignored React client directives.
+- With the development server running on port 3000, python tests/browser.py used Python Playwright with mobile touch emulation at 700 × 420. Touch acceleration, one-time landmark XP, recovery distance, sandbox isolation, reload, camera and photo mode switching, pause and exit passed. No browser errors were recorded in this test.
+- A separate production preview check at 960 × 600 drove above 12 km/h using W and verified the PNG signature of a photo download.
+
+## Sustained driving
+
+Run python tests/drive.py with Python Playwright and /usr/bin/chromium. The script drives the Jeep on seed 42 using an automatic steering input toward the road 10 m ahead. It runs a 65-second sampling loop after initial acceleration. Frame rates are measured via requestAnimationFrame. The viewport was 640 × 400 with Low graphics. Measurements preceded the final touch UI visibility fix and loading text.
+
+| Approx. elapsed seconds | Session m | FPS over interval | JS heap MB | Renderer geometries | Loaded chunks |
+|---|---|---|---|---|---|
+|10|293|15.9|75.1|24|9|
+|20|561|16.2|87.9|24|9|
+|30|833|17.6|89.1|23|9|
+|40|1104|17.1|82.6|24|9|
+|50|1374|16.8|100.5|24|9|
+|60|1637|16.5|98.7|23|9|
+
+The drive passed z = −1562 m with 1032 XP, streaming across 12 full chunk lengths with multiple origin shifts. An earlier run measured 13.3–15.6 FPS at a higher Low resolution scale. The desktop menu at 1100 × 680 on Medium showed roughly 3 FPS. The cloud machine missed the 30 and 60 FPS targets. These figures do not predict hardware GPU results.
+
+Resource counts stayed bounded over this interval, while sampled heap increased overall with intermittent declines. Chromium performance.memory is approximate and excludes GPU and other process memory. A longer run with retained-heap profiling is required to rule out leaks. Physical mobile, hardware GPU, controller and sound quality checks are outstanding.
