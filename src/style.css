@@ -298,7 +298,7 @@ b {
 .close:hover {
   transform: translateX(-50%);
 }
-@media (pointer: coarse), (max-width: 720px) {
+@media (any-pointer: coarse), (max-width: 720px) {
   .touch {
     display: flex;
     position: absolute;
@@ -346,7 +346,7 @@ b {
     padding: 8px;
   }
 }
-@media (max-width: 720px) {
+@media (orientation: portrait) {
   .logo span,
   footer {
     display: none;
@@ -378,7 +378,7 @@ b {
     max-height: 28vh;
   }
 }
-@media (max-height: 550px) {
+@media (max-height: 550px) and (orientation: landscape) {
   header {
     top: 2vh;
   }
@@ -433,5 +433,275 @@ b {
 @media (max-width: 740px) {
   .dash {
     display: none;
+  }
+}
+:root {
+  --left: max(3vw, env(safe-area-inset-left));
+  --right: max(3vw, env(safe-area-inset-right));
+  --top: max(2dvh, env(safe-area-inset-top));
+  --bottom: max(3dvh, env(safe-area-inset-bottom));
+}
+body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+section {
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+}
+section button {
+  touch-action: pan-y;
+}
+@media (any-pointer: coarse), (max-width: 720px) {
+  header,
+  .touch {
+    left: var(--left);
+    right: var(--right);
+  }
+  header {
+    top: var(--top);
+  }
+  .touch {
+    bottom: var(--bottom);
+    --size: clamp(48px, min(15vw, 16dvh), 78px);
+  }
+  .touch div {
+    display: flex;
+    gap: clamp(5px, 1.4vw, 14px);
+  }
+  .touch button {
+    margin: 0;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 33%;
+    font-size: clamp(18px, 3vw, 26px);
+    padding: 0;
+    background: #102223c9;
+    border: 1.5px solid #fff8;
+    transition: background 0.1s;
+  }
+  .touch button:last-child[aria-label="Accelerate"] {
+    background: var(--gold);
+    color: #152525;
+  }
+  .touch button:active {
+    transform: scale(0.93);
+    background: #587775;
+  }
+  .map:not(.big),
+  .speed {
+    bottom: calc(var(--bottom) + clamp(48px, min(15vw, 16dvh), 78px) + 14px);
+  }
+  .map:not(.big) {
+    left: var(--left);
+    width: clamp(76px, 13vw, 120px);
+    padding: 0;
+  }
+  .speed {
+    right: var(--right);
+    padding: 8px 11px;
+    font-size: 14px;
+  }
+  .hint {
+    bottom: auto;
+    top: calc(var(--top) + 54px);
+    width: max-content;
+    max-width: 85vw;
+    pointer-events: none;
+  }
+  .big {
+    z-index: 3;
+    width: min(75vw, 65dvh);
+    top: 44%;
+  }
+  .close {
+    top: 78%;
+    bottom: auto;
+    z-index: 4;
+  }
+  .icon,
+  section button,
+  main button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .colors {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  section {
+    left: var(--left);
+    width: min(360px, calc(100vw - var(--left) - var(--right)));
+    max-height: calc(100dvh - var(--top) - var(--bottom));
+    top: var(--top);
+    transform: none;
+    padding: 16px;
+  }
+  section .heading {
+    position: sticky;
+    top: -16px;
+    background: #152928;
+    padding: 8px 0;
+    z-index: 1;
+  }
+  section.preview .primary {
+    position: sticky;
+    bottom: 0;
+  }
+  section.photo {
+    opacity: 0.88;
+  }
+  input[type="range"] {
+    height: 30px;
+  }
+  .chip {
+    gap: 5px;
+    min-width: 0;
+  }
+  .chip svg {
+    flex: none;
+    width: 17px;
+  }
+  .dash {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  main {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(88vw, 440px);
+    bottom: var(--bottom);
+    pointer-events: none;
+  }
+  main button {
+    pointer-events: auto;
+  }
+  h1 {
+    font-size: min(18vw, 10dvh);
+    margin: 0 0 32dvh;
+    text-align: center;
+  }
+  .eyebrow {
+    display: none;
+  }
+  .pair button {
+    padding: 12px 4px;
+    gap: 6px;
+  }
+  .plain {
+    margin: auto;
+  }
+  section {
+    left: 50%;
+    transform: translateX(-50%);
+    top: auto;
+    bottom: var(--bottom);
+    width: min(94vw, 480px);
+    max-height: 80dvh;
+  }
+  section.preview {
+    max-height: 53dvh;
+  }
+  section.photo {
+    max-height: 35dvh;
+  }
+}
+@media (orientation: portrait) and (max-height: 780px) {
+  h1 {
+    font-size: 8.5dvh;
+    margin-bottom: 29dvh;
+  }
+  .primary,
+  .pair button,
+  nav button,
+  .plain {
+    padding: 7px 10px;
+  }
+  .pair {
+    margin: 4px 0;
+  }
+  nav button {
+    padding: 4px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .chip svg {
+    display: none;
+  }
+  .chip {
+    font-size: 11px;
+  }
+  .speed {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  main {
+    left: var(--left);
+    top: auto;
+    bottom: var(--bottom);
+    transform: none;
+  }
+  .logo {
+    visibility: hidden;
+  }
+  .shade {
+    background: linear-gradient(90deg, #112223c9, transparent 75%);
+  }
+  section {
+    bottom: auto;
+    top: var(--top);
+    width: min(48vw, 330px);
+  }
+  .photo {
+    max-height: calc(100dvh - var(--top) - var(--bottom));
+  }
+  h1 {
+    font-size: min(13dvh, 10vw);
+    margin-bottom: 2dvh;
+  }
+  .hint:not(:empty) {
+    display: block;
+    top: auto;
+    bottom: var(--bottom);
+    max-width: 25vw;
+    text-align: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .hint:not(:empty) {
+    display: none;
+  }
+  h1 {
+    font-size: 11dvh;
+  }
+  .pair {
+    margin: 3px 0;
+  }
+}
+@media (orientation: portrait) {
+  main {
+    top: max(10dvh, calc(var(--top) + 46px));
+    display: flex;
+    flex-direction: column;
+  }
+  main h1 {
+    margin: 0 0 auto;
+    font-size: min(19vw, 9.5dvh);
+  }
+  main .plain {
+    margin: 0 auto;
+  }
+}
+@media (any-pointer: coarse), (max-width: 720px) {
+  section.preview .primary {
+    bottom: -16px;
+    box-shadow: 0 16px #152928;
+  }
+  .touch button {
+    font-variant-emoji: text;
   }
 }

@@ -60,7 +60,8 @@ export function fresh() {
     fog: 1,
     auto: false,
     flash: false,
-    quality: innerWidth < 800 ? 0 : 1,
+    quality:
+      innerWidth < 800 || globalThis.navigator?.maxTouchPoints > 0 ? 0 : 1,
     fov: 62,
     sensitivity: 1,
     zoom: 7,

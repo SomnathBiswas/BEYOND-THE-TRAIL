@@ -206,12 +206,16 @@ function App() {
   );
   let name = regions[g.region],
     speed = Math.round(Math.abs(g.drive.speed) * 3.6);
-  let touch = (k: string, s: string) => (
+  let touch = (k: string, s: string, label: string) => (
     <button
+      aria-label={label}
+      onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         g.keys.add(k);
       }}
+      onPointerUp={() => g.keys.delete(k)}
+      onPointerCancel={() => g.keys.delete(k)}
       onLostPointerCapture={() => g.keys.delete(k)}
     >
       {s}
@@ -327,7 +331,9 @@ function App() {
           </div>
           <div className="hint">
             {g.stuck > 100
-              ? "Stuck? Press R to recover"
+              ? navigator.maxTouchPoints
+                ? "Stuck? Tap ↺ to recover"
+                : "Stuck? Press R to recover"
               : performance.now() < g.until
                 ? g.toast
                 : g.session < 25
@@ -340,19 +346,24 @@ function App() {
           </div>
           <div className="touch">
             <div>
-              {touch("a", "◀")}
-              {touch("d", "▶")}
+              {touch("a", "◀", "Steer left")}
+              {touch("d", "▶", "Steer right")}
             </div>
             <div>
-              {touch(" ", "P")}
-              {touch("s", "▼")}
-              {touch("w", "▲")}
+              {touch(" ", "P", "Handbrake")}
+              {touch("s", "▼", "Brake or reverse")}
+              {touch("w", "▲", "Accelerate")}
             </div>
           </div>
         </>
       )}
       {!home && !play && (
-        <section className={photo ? "photo" : ""}>
+        <section
+          key={page}
+          className={
+            photo ? "photo" : garage || page === "journey" ? "preview" : ""
+          }
+        >
           <div className="heading">
             {icon(
               "Back",

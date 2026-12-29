@@ -24,3 +24,7 @@ Run python tests/drive.py with Python Playwright and /usr/bin/chromium. The scri
 The drive passed z = −1562 m with 1032 XP, streaming across 12 full chunk lengths with multiple origin shifts. An earlier run measured 13.3–15.6 FPS at a higher Low resolution scale. The desktop menu at 1100 × 680 on Medium showed roughly 3 FPS. The cloud machine missed the 30 and 60 FPS targets. These figures do not predict hardware GPU results.
 
 Resource counts stayed bounded over this interval, while sampled heap increased overall with intermittent declines. Chromium performance.memory is approximate and excludes GPU and other process memory. A longer run with retained-heap profiling is required to rule out leaks. Physical mobile, hardware GPU, controller and sound quality checks are outstanding.
+
+## Touch layouts
+
+Run python tests/screens.py against the development server. The Chromium touch emulation sweep passed at 320 × 568, 390 × 844 and 820 × 1180 and their landscape rotations. It checks the main menu, garage action and driving buttons for minimum 44 CSS pixel dimensions, viewport bounds and hit testing. Simultaneous acceleration and steering followed by touch cancellation passed. The separate browser.py regression passed. These checks do not measure sustained performance on physical iPads, phones or Safari.

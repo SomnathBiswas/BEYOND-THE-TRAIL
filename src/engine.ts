@@ -331,13 +331,14 @@ export class Engine {
     cam.aspect = width / height;
     cam.fov = menu ? 40 : p.fov;
     cam.clearViewOffset();
-    let portrait = width < 720;
+    const portrait = height >= width;
+    const preview = this.page === "garage" || this.page === "journey";
     if (menu)
       cam.setViewOffset(
         width,
         height,
         portrait ? 0 : -width * 0.19,
-        portrait ? height * 0.105 : 0,
+        portrait ? height * (preview ? 0.28 : 0.015) : 0,
         width,
         height,
       );
@@ -350,7 +351,14 @@ export class Engine {
           : mode === 3
             ? now * 0.00023
             : 0),
-      radius = menu ? (portrait ? 11 : 9.8) : mode === 3 ? 13 : p.zoom,
+      radius = menu
+        ? portrait
+          ? Math.max(13, (8.7 * height) / width)
+          : Math.max(9.8, (13 * height) / width)
+        : mode === 3
+          ? 13
+          : p.zoom *
+            (portrait && !photo ? Math.max(1, (0.75 * height) / width) : 1),
       tilt = menu ? this.tilt - 0.22 : this.tilt;
     let aim = pos.clone();
     aim.y += menu ? 1.17 : 1.25;
