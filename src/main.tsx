@@ -51,7 +51,7 @@ function Mini() {
     let c = ref.current!.getContext("2d")!,
       p = g.p,
       t = g.land,
-      s = g.map ? 0.6 : 1.6;
+      s = g.map ? 0.6 : 0.8;
     c.setTransform(s, 0, 0, s, 150, 150);
     c.fillStyle = "#193131dd";
     c.fillRect(-300, -300, 600, 600);
@@ -92,13 +92,27 @@ function Mini() {
           c.arc(r.x - p.x, r.z - p.z, 6 / s, 0, 7);
           c.fill();
         }
-      const gate = g.race.target;
-      if (gate) {
-        const scale = Math.min(1, 126 / (s * distance(gate, p)));
-        c.fillStyle = gate === g.race.gates.at(-1) ? "#ff4636" : "#ffdf29";
+      const { target, upcoming, gates } = g.race;
+      for (const gate of [upcoming, target]) {
+        if (!gate) continue;
+        const active = gate === target;
+        const scale = Math.min(
+          1,
+          (active && upcoming ? 103 : 129) / (s * distance(gate, p)),
+        );
+        c.fillStyle = c.strokeStyle =
+          gate === gates.at(-1) ? "#ff4636" : "#ffdf29";
         c.beginPath();
-        c.arc((gate.x - p.x) * scale, (gate.z - p.z) * scale, 11 / s, 0, 7);
-        c.fill();
+        c.arc(
+          (gate.x - p.x) * scale,
+          (gate.z - p.z) * scale,
+          (active ? 11 : 9) / s,
+          0,
+          7,
+        );
+        c.lineWidth = 4 / s;
+        if (active) c.fill();
+        else c.stroke();
       }
     } else if (g.point) {
       c.fillStyle = "#ff6042";
@@ -715,6 +729,29 @@ function App() {
                   <RotateCcw />
                   Retry course
                 </button>
+                <label className="retryVehicle">
+                  Retry with another vehicle
+                  <select
+                    aria-label="Retry with another vehicle"
+                    value=""
+                    onChange={(e) => {
+                      g.eventCar = Number(e.target.value);
+                      g.startRace(true);
+                    }}
+                  >
+                    <option disabled value="">
+                      Retry with another vehicle
+                    </option>
+                    {vehicles.map(
+                      (model, i) =>
+                        i !== p.car && (
+                          <option key={i} value={i}>
+                            {model.name}
+                          </option>
+                        ),
+                    )}
+                  </select>
+                </label>
                 <button onClick={() => g.leaveRace()}>
                   Game modes
                   <ArrowRight />
@@ -996,7 +1033,8 @@ function App() {
               <p>
                 WASD / arrows　Drive
                 <br />
-                In air　W / S to pitch up / down on bikes, ATV and Monster Truck
+                Left Shift · Stoppie　 Left Ctrl · Wheelie　 Ground and air on
+                bikes, ATV and Monster Truck
                 <br />
                 Space　Handbrake
                 <br />

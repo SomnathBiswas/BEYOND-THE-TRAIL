@@ -22,12 +22,14 @@ export class Drive {
   y = 0;
   vy = 0;
   pitch = 0;
+  stuntLift = 0;
   roll = 0;
   steer = 0;
   hit = false;
   lastX = Infinity;
   lastZ = Infinity;
   reset(p: Save, t: Land) {
+    this.stuntLift = 0;
     this.travel.fill(0);
     this.rebound.fill(0);
     this.tipped = false;
@@ -204,7 +206,14 @@ export class Drive {
         : openLoad;
     const traction =
       surface * (off ? v.traction / 100 : 1) * (allDrive ? 1.25 : 1);
-    const power = clamp(traction * load);
+    const angle = Math.atan(slope);
+    const uphill = Math.sign(s || gas) * angle;
+    const loss = clamp(((uphill * 180) / Math.PI - 40) / 40);
+    const power = clamp(traction * load) * (1 - loss);
+    const unlimited = bike || p.car === 2;
+    const stunt = unlimited || p.car === 6;
+    const tilt = down("controlleft") - down("shiftleft");
+    this.stuntLift = 0;
     this.slip = Math.abs(lat) + Math.abs(gas) * (1 - power) * 6;
     if (grounded) {
       const factor = off && patch !== "wood" ? 0.8 : 1;
@@ -212,35 +221,46 @@ export class Drive {
       const braking = gas * s < 0;
       const force =
         gas * (braking ? 17 * Math.sqrt(surface) : v.accel * power * factor);
-      // Surface grip influences acceleration, never cruising speed.
-      const steep = slope > Math.tan((40 * Math.PI) / 180) + 1e-9;
-      if (steep && s >= 0 && gas >= 0) {
-        s = Math.max(0, s - slope * 8 * dt);
-      } else {
-        // Bleed excess road speed over two seconds. Braking still takes priority.
-        const ceiling = Math.max(top, s - v.speed * 0.1 * dt);
-        s = clamp(s + force * dt, -8, ceiling);
+      // Preserve momentum at the start of a climb, progressively reducing
+      // the sustainable speed and increasing uphill resistance.
+      const ceiling = Math.max(top, s - v.speed * 0.1 * dt);
+      s = clamp(s + force * dt, -8, ceiling);
+      if (loss > 0 && s * slope > 0) {
+        const cap = (s > 0 ? top : 8) * (1 - loss);
+        const drag = loss * (6 + Math.max(0, Math.abs(s) - cap) * 4);
+        s =
+          loss === 1 ? 0 : Math.sign(s) * Math.max(0, Math.abs(s) - drag * dt);
       }
       // Retain 40% of the original 5/s handbrake damping.
       if (brake) s *= 1 - 2 * dt;
       lat *= 1 - grip * dt;
       if (brake && !gas && Math.abs(s) < 0.12) s = 0;
       const lateral = this.steer * s;
-      this.pitch += (Math.atan(slope) + force * 0.005 - this.pitch) * 0.14;
+      const limitPitch = Math.PI / 4;
+      const targetPitch =
+        stunt && tilt
+          ? tilt * limitPitch * clamp(Math.abs(s) / 4)
+          : force * 0.005;
+      // Settle onto the closest equivalent orientation after a full flip.
+      const relative = this.pitch - angle;
+      const current = Math.atan2(Math.sin(relative), Math.cos(relative));
+      const offset = clamp(
+        current + (targetPitch - current) * 0.14,
+        -limitPitch,
+        limitPitch,
+      );
+      this.pitch = angle + offset;
+      if (stunt) this.stuntLift = halfLength * Math.abs(Math.sin(offset));
       const lean = bike
         ? -clamp(lateral * 0.032, -0.61, 0.61)
         : lateral * 0.006;
       this.roll += (Math.atan(bank) + lean - this.roll) * 0.13;
       if (!bike && Math.abs(this.roll) > 0.95 && Math.abs(s) > 4)
         this.tipped = true;
-    } else if (bike || p.car === 2 || p.car === 6) {
-      // Change attitude without changing the ballistic trajectory.
-      const pitchInput = brake ? -1 : clamp(gas, -1, 1);
-      this.pitch = clamp(
-        this.pitch + pitchInput * dt * (bike ? 2.6 : 1.85),
-        -1.22,
-        1.22,
-      );
+    } else if (stunt) {
+      const pitchInput = tilt || (brake ? -1 : clamp(gas, -1, 1));
+      this.pitch += pitchInput * dt * (bike ? 2.6 : 1.85);
+      if (!unlimited) this.pitch = clamp(this.pitch, -Math.PI / 4, Math.PI / 4);
     }
     this.spin = s + (brake ? 0 : gas * (1 - power) * 9);
     this.body.setLinvel(
@@ -252,6 +272,18 @@ export class Drive {
     p.x = q.x + t.ox;
     p.z = q.z + t.oz;
     let distance = Math.hypot(p.x - x, p.z - z);
+    // Check actual travel too, including reverse, lateral slip and short cliffs.
+    if (
+      distance > 0 &&
+      t.ground(p.x, p.z) - this.y >
+        distance * Math.tan((80 * Math.PI) / 180) + 1e-6
+    ) {
+      p.x = x;
+      p.z = z;
+      distance = s = 0;
+      this.body.setTranslation({ x: x - t.ox, y: 0, z: z - t.oz }, true);
+      this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    }
     this.hit = Math.abs(s) > 2 && distance < Math.abs(s) * dt * 0.45;
     this.speed = this.hit ? 0 : s;
     this.vy -= 19 * dt;

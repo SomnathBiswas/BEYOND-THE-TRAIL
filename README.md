@@ -9,7 +9,7 @@ An endless single-player off-road game for WebGL2 browsers. Open Game modes and 
 - Time Trial gives you 60–180 seconds to reach one random finish. Entering water or running out of time ends the trial.
 - Race Against Time gives each racer 20 seconds per gate. Missing a deadline eliminates that racer. Finish first or be the only racer left before anyone finishes.
 
-Both bot races offer Easy, Medium and Hard. Multiplayer is marked Coming soon. Follow the arrow and minimap toward the current yellow gate or red finish. Courses follow roads in your chosen starting region. Recovery returns you to the last cleared gate without extending the timer. Retry uses the same course. Race sessions keep your Free Roam save separate.
+Both bot races offer Easy, Medium and Hard. Choose your vehicle and five bots draw distinct models from the remaining fleet. Multiplayer is marked Coming soon. Follow the arrow and minimap toward the current yellow gate or red finish. Courses follow roads in your chosen starting region. Recovery returns you to the last cleared gate without extending the timer. The fainter column and hollow map marker show the following gate. Each gate has an 8 m trigger and a 5 m visible radius. Retry with another vehicle keeps the course and time limit. Race sessions keep your Free Roam save separate.
 
 ## Development
 
@@ -29,6 +29,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | --- | --- |
 | WASD or arrow keys | Accelerate, brake, reverse and turn |
 | Space | Handbrake |
+| Left Shift / Left Ctrl | Stoppie / wheelie on bikes, ATV and Monster Truck. Ground tilt is limited to 45°. Bikes and ATV can flip freely in flight. |
 | W / S in air | Nose up / down on Dirt Bike, Adventure Bike, ATV and Monster Truck |
 | C / drag | Cycle views / orbit |
 | R / B / H or L | Recover on trail / horn / headlights |

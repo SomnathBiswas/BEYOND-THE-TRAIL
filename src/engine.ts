@@ -127,12 +127,18 @@ export class Engine {
     };
     window.onkeydown = (e) => {
       if (this.portraitGate.matches) return;
+      const key = this.key(e.key, e.code);
+      if (
+        this.page === "play" &&
+        e.ctrlKey &&
+        ["w", "a", "s", "d", " "].includes(key)
+      )
+        e.preventDefault();
       if (
         e.repeat ||
         (e.target instanceof HTMLInputElement && e.key !== "Escape")
       )
         return;
-      let key = this.key(e.key);
       if (key === "escape") {
         this.go(this.page === "play" ? "pause" : this.active ? "play" : "home");
         return;
@@ -142,7 +148,7 @@ export class Engine {
       this.action(key);
       if (this.page === "play") this.keys.add(key);
     };
-    window.onkeyup = (e) => this.keys.delete(this.key(e.key));
+    window.onkeyup = (e) => this.keys.delete(this.key(e.key, e.code));
     window.onblur = () => {
       this.keys.clear();
       if (this.page === "play") this.go("pause");
@@ -156,7 +162,9 @@ export class Engine {
     window.onpagehide = () => this.save();
     requestAnimationFrame(this.loop);
   }
-  key(k: string) {
+  key(k: string, code?: string) {
+    if (code === "ShiftLeft" || code === "ControlLeft")
+      return code.toLowerCase();
     return (
       (
         {
@@ -268,6 +276,8 @@ export class Engine {
       this.difficulty,
       { x: p.x, z: p.z },
       vehicles[p.car].speed,
+      Math.random,
+      p.car,
     ));
     for (const [i, r] of race.racers.entries())
       if (i) {
@@ -501,6 +511,7 @@ export class Engine {
     this.wildlife.update(t, p, dt);
     t.stream(p.x, p.z, p.quality);
     let pos = m.root.position.set(p.x - t.ox, d.y, p.z - t.oz);
+    pos.y += d.stuntLift;
     m.root.rotation.set(d.pitch, -p.yaw, d.roll, "YXZ");
     m.body.position.y =
       Math.sin(now * 0.016) * 0.0015 - Math.abs(d.steer) * 0.025;

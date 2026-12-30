@@ -1,3 +1,4 @@
+import { vehicles } from "./data.ts";
 import type { Terrain } from "./terrain.ts";
 export const modes = [
   "Free Roam",
@@ -10,6 +11,7 @@ export type Point = { x: number; z: number };
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 export const radius = 5;
+export const triggerRadius = radius + 3;
 const hz = 60;
 export function course(
   t: Terrain,
@@ -29,6 +31,7 @@ export function course(
   return points;
 }
 export class Racer {
+  car = -1;
   next = 0;
   out = false;
   place = 0;
@@ -68,6 +71,7 @@ export class Race {
     start: Point,
     top: number,
     random = Math.random,
+    playerCar = -1,
   ) {
     this.mode = mode;
     this.gates = gates;
@@ -78,11 +82,14 @@ export class Race {
 
     const clock = mode === 2 ? seconds * hz : mode === 3 ? 20 * hz : Infinity;
     this.racers.push(new Racer("You", start.x, start.z, clock, 0));
+    this.player.car = playerCar;
+    const fleet = vehicles.map((_, i) => i).filter((i) => i !== playerCar);
     if (mode !== 2)
       for (let i = 0; i < 5; i++) {
         const z = start.z - 6 * (Math.floor(i / 2) + 1);
+        const [model] = fleet.splice(Math.floor(random() * fleet.length), 1);
         const pace =
-          Math.min(30, top) *
+          Math.min(30, vehicles[model].speed) *
           [0.38, 0.55, 0.73][difficulty] *
           (0.74 + 0.31 * random());
         this.racers.push(
@@ -94,7 +101,11 @@ export class Race {
             pace,
           ),
         );
+        this.racers[i + 1].car = model;
       }
+  }
+  get upcoming() {
+    return this.gates[this.player.next + 1];
   }
   get player() {
     return this.racers[0];
@@ -163,7 +174,7 @@ export class Race {
         r.yaw = Math.atan2(r.x - prevX, prevZ - r.z);
       }
       r.left--;
-      if (distance(r, this.gates[r.next]) <= radius) {
+      if (distance(r, this.gates[r.next]) <= triggerRadius) {
         r.next++;
         if (r.next === this.gates.length) {
           r.place = ++this.finishers;

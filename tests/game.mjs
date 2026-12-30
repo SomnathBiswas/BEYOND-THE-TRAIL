@@ -374,7 +374,7 @@ test("midair steering rotates the bike without redirecting momentum", () => {
   assert.ok(Math.abs(p.x) < 1e-5);
   d.world.free();
 });
-test("Trophy Race matches all five opponents to each player model", async () => {
+test("Bot races draw five different models excluding the player", async () => {
   const { Race } = await import("../src/race.ts"),
     { RaceView } = await import("../src/raceView.ts"),
     { Scene } = await import("three");
@@ -387,18 +387,59 @@ test("Trophy Race matches all five opponents to each player model", async () => 
       1,
       { x: 0, z: 0 },
       v.speed,
+      Math.random,
+      car,
     );
     const view = new RaceView(new Scene(), { ...fresh(), car }, race);
     assert.equal(view.bots.length, 5);
     view.update(race, land);
-    for (const bot of view.bots) {
-      assert.equal(bot.name, v.name);
-      assert.equal(
-        bot.children.filter((c) => c.name === "Axle").length,
-        [4, 2, 4, 6, 4, 2, 4, 4][car],
-      );
+    assert.equal(new Set(race.racers.map((r) => r.car)).size, 6);
+    for (const [i, bot] of view.bots.entries()) {
+      const car = race.racers[i + 1].car;
+      assert.equal(bot.name, vehicles[car].name);
+      assert.equal(view.models[i].wheels.length, [4, 2, 4, 6, 4, 2, 4, 4][car]);
       assert.equal(!!bot.getObjectByName("Tracks"), car === 7);
     }
     view.dispose();
   }
+});
+test("tilt is capped on ground and free in flight for bikes and ATV", () => {
+  const land = new Land(42),
+    d = new Drive();
+  land.ground = () => 0;
+  for (const car of [1, 2, 5, 6]) {
+    for (const sign of [-1, 1]) {
+      const p = { ...fresh(), car };
+      const keys = new Set([sign > 0 ? "controlleft" : "shiftleft"]);
+      d.reset(p, land);
+      d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
+      for (let i = 0; i < 60; i++) d.step(p, land, keys);
+      assert.ok(sign * d.pitch > 0.78 && sign * d.pitch <= Math.PI / 4);
+      d.y = 100;
+      for (let i = 0; i < 90; i++) d.step(p, land, keys);
+      assert.ok(
+        car === 6 ? sign * d.pitch <= Math.PI / 4 : sign * d.pitch > Math.PI,
+      );
+    }
+  }
+  d.world.free();
+});
+test("steeper grades progressively slow every model and block cliffs", () => {
+  const land = new Land(42),
+    d = new Drive();
+  land.path = () => 0;
+  for (const car of vehicles.keys()) {
+    let last = Infinity;
+    for (const grade of [40, 45, 60, 75, 81]) {
+      const p = { ...fresh(), car };
+      land.ground = (_, z) => -z * Math.tan((grade * Math.PI) / 180);
+      d.reset(p, land);
+      d.body.setLinvel({ x: 0, y: 0, z: -15 }, true);
+      d.step(p, land, new Set());
+      assert.ok(d.speed < last);
+      last = d.speed;
+    }
+    assert.equal(last, 0);
+  }
+  d.world.free();
 });

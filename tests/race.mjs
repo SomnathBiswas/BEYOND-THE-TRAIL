@@ -35,7 +35,7 @@ test("all course sizes include a dry road finish and vary by draw", () => {
 });
 test("trophy gates cannot be skipped or counted twice, podium follows finish order", () => {
   const race = make(1);
-  for(const r of race.racers.slice(1,4)) r.pace *= .8;
+  for (const r of race.racers.slice(1, 4)) r.pace *= 0.8;
   assert.equal(race.racers.length, 6);
   race.tick(t, race.gates.at(-1), false);
   assert.equal(race.player.next, 0);
@@ -95,4 +95,17 @@ test("timed race resets only the qualifying clock, disqualifies and awards last 
 test("higher difficulties produce faster bots", () => {
   const speeds = [0, 1, 2].map((d) => make(1, d).racers[1].pace);
   assert.ok(speeds[0] < speeds[1] && speeds[1] < speeds[2]);
+});
+test("8m triggers only advance the active gate and preview ends at finish", () => {
+  for (const mode of [1, 3]) {
+    const race = make(mode);
+    const g = race.target;
+    assert.equal(race.upcoming, race.gates[1]);
+    race.tick(t, { ...g, z: g.z + 8.1 }, false);
+    assert.equal(race.target, g);
+    race.tick(t, { ...g, z: g.z + 8 }, false);
+    assert.equal(race.target, race.gates[1]);
+    for (const gate of race.gates.slice(1, -1)) race.tick(t, gate, false);
+    assert.equal(race.upcoming, undefined);
+  }
 });
