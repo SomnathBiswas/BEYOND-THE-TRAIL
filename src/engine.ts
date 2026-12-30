@@ -1,3 +1,5 @@
+import { Race, course } from "./race";
+import { RaceView } from "./raceView";
 import { reflectRiver } from "./river.ts";
 import { Optics } from "./optics";
 import { Tracks } from "./tracks";
@@ -188,6 +190,7 @@ export class Engine {
     return this.box || this.p.xp >= (vehicles[this.p.car].level - 1) * 200;
   }
   go(page: string) {
+    if (this.race?.result) page = "results";
     this.keys.clear();
     this.orbit = 0;
     this.tilt = 0.29;
@@ -233,6 +236,77 @@ export class Engine {
     this.session = 0;
     this.point = undefined;
   }
+  race?: Race;
+  raceView?: RaceView;
+  profile?: typeof this.p;
+  event = 1;
+  eventCar = 0;
+  get raceAllowed() {
+    return this.box || this.p.xp >= (vehicles[this.eventCar].level - 1) * 200;
+  }
+  difficulty = 1;
+  length = 0;
+  multiplayer = false;
+  startRace(retry = false) {
+    const prior = retry ? this.race : undefined;
+    if (!this.raceAllowed) return;
+    if (!this.profile) {
+      this.save();
+      this.profile = this.p;
+    }
+    this.raceView?.dispose();
+    this.p = structuredClone(this.profile);
+    this.p.car = this.eventCar;
+    const p = this.p,
+      t = this.land;
+    p.z = -this.start * 820;
+    p.x = t.road(p.z);
+    p.yaw = Math.atan2(t.road(p.z - 3) - p.x, 3);
+    const seconds = prior?.seconds ?? 60 + Math.floor(Math.random() * 121);
+    const gates =
+      prior?.gates ??
+      course(
+        t,
+        this.start,
+        this.event === 2 ? 1 : [10, 15, 20][this.length],
+        seconds,
+      );
+    const race = (this.race = new Race(
+      this.event,
+      gates,
+      seconds,
+      this.difficulty,
+      { x: p.x, z: p.z },
+      vehicles[p.car].speed,
+    ));
+    for (const [i, r] of race.racers.entries())
+      if (i) {
+        r.x = t.road(r.z) + (i % 2 ? -1.55 : 1.55);
+        r.yaw = Math.atan2(t.road(r.z - 1) - t.road(r.z), 1);
+      }
+    this.load();
+    this.raceView = new RaceView(this.scene, p, race);
+    this.map = false;
+    this.acc = 0;
+    this.stuck = 0;
+    this.until = 0;
+    p.started = true;
+    this.begin();
+    this.last = performance.now();
+  }
+  leaveRace() {
+    if (!this.profile) return;
+    this.raceView?.dispose();
+    this.raceView = undefined;
+    this.race = undefined;
+    this.p = this.profile;
+    this.profile = undefined;
+    this.active = false;
+    this.map = false;
+    this.until = 0;
+    this.load();
+    this.go("modes");
+  }
   begin(newGame = false) {
     if (!this.allowed) return;
     this.sound.start();
@@ -258,6 +332,7 @@ export class Engine {
     this.go("home");
   }
   save() {
+    if (this.race) return;
     try {
       if (this.allowed)
         localStorage.setItem(
@@ -273,7 +348,19 @@ export class Engine {
     this.until = performance.now() + 3200;
   }
   recover() {
+    if (this.race?.countdown) return;
     this.haptics.pulse("recover");
+    if (this.race) {
+      const last =
+        this.race.gates[this.race.player.next - 1] ?? this.race.start;
+      this.p.z = last.z;
+      this.p.x = last.x;
+      this.p.yaw = Math.atan2(this.land.road(last.z - 3) - last.x, 3);
+      this.reset();
+      this.stuck = 0;
+      this.go("play");
+      return;
+    }
     let p = this.p,
       r = this.land.road(p.z);
     p.x = r + 256 * Math.round((p.x - r) / 256);
@@ -283,10 +370,31 @@ export class Engine {
     this.go("play");
   }
   tick() {
+    const race = this.race;
+    if (race?.countdown) {
+      race.tick(this.land, this.p, false);
+      if (race.countdown % 60 === 0)
+        this.sound.tone(this.p, race.countdown ? 400 : 800);
+      return;
+    }
     let p = this.p,
       b = this.region,
       fallSpeed = this.drive.vy,
       d = this.drive.step(p, this.land, this.keys);
+    if (race) {
+      const next = race.player.next;
+      race.tick(
+        this.land,
+        p,
+        this.land.surface(p.x, p.z) === "water" &&
+          this.drive.y <= this.land.ground(p.x, p.z) + 0.15,
+      );
+      if (next !== race.player.next) this.sound.tone(p, 720);
+      if (race.result) {
+        this.go("results");
+        return;
+      }
+    }
     if (this.drive.hit) this.haptics.pulse("collision");
     else if (fallSpeed < -6 && this.drive.vy - fallSpeed > 5)
       this.haptics.pulse("landing");
@@ -307,6 +415,7 @@ export class Engine {
     if (this.timer % 600 === 0) this.save();
     if (!d) return;
     this.session += d;
+    if (race) return;
     p.dist += d;
     if (this.land.path(p.x, p.z) > 4) {
       p.wild += d;
@@ -376,7 +485,7 @@ export class Engine {
       oldZ = t.oz;
     if (play) {
       this.acc += dt;
-      while (this.acc >= 1 / 60) {
+      while (this.acc >= 1 / 60 && this.page === "play") {
         this.tick();
         this.acc -= 1 / 60;
       }
@@ -472,7 +581,9 @@ export class Engine {
           ? 13
           : p.zoom *
             (portrait && !photo ? Math.max(1, (0.75 * height) / width) : 1),
-      tilt = menu ? this.tilt - 0.22 : this.tilt;
+      tilt = menu
+        ? this.tilt - 0.22
+        : this.tilt + (this.race && mode === 0 && !photo ? 0.14 : 0);
     let aim = pos.clone();
     aim.y += menu
       ? p.car === 6
@@ -552,6 +663,7 @@ export class Engine {
       m.mud.value = clamp(m.mud.value + change * dt);
     }
     this.effects.update(p, t, d.y, Math.abs(d.speed) + d.slip, play ? dt : 0);
+    if (this.race) this.raceView?.update(this.race, t);
     this.sky.reflect(this.renderer, this.scene, p);
     reflectRiver(
       this.renderer,

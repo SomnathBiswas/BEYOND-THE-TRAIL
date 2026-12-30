@@ -1,3 +1,4 @@
+import { modes, difficulties, distance } from "./race";
 import { useEffect, useRef, useReducer } from "react";
 import { createRoot } from "react-dom/client";
 import R from "@dimforge/rapier3d-compat";
@@ -83,7 +84,23 @@ function Mini() {
         }
       }
     }
-    if (g.point) {
+    if (g.race) {
+      for (const r of g.race.racers.slice(1))
+        if (!r.place && !r.out) {
+          c.fillStyle = "#77efff";
+          c.beginPath();
+          c.arc(r.x - p.x, r.z - p.z, 6 / s, 0, 7);
+          c.fill();
+        }
+      const gate = g.race.target;
+      if (gate) {
+        const scale = Math.min(1, 126 / (s * distance(gate, p)));
+        c.fillStyle = gate === g.race.gates.at(-1) ? "#ff4636" : "#ffdf29";
+        c.beginPath();
+        c.arc((gate.x - p.x) * scale, (gate.z - p.z) * scale, 11 / s, 0, 7);
+        c.fill();
+      }
+    } else if (g.point) {
       c.fillStyle = "#ff6042";
       c.beginPath();
       c.arc(g.point[0] - p.x, g.point[1] - p.z, 10 / s, 0, 7);
@@ -110,6 +127,11 @@ function Mini() {
           g.map = true;
           return;
         }
+        if (g.race) {
+          g.map = false;
+          g.refresh();
+          return;
+        }
         let r = e.currentTarget.getBoundingClientRect();
         g.point = g.point
           ? undefined
@@ -125,6 +147,8 @@ function App() {
   const [, update] = useReducer((n) => n + 1, 0);
   g.refresh = update;
   let p = g.p,
+    race = g.race,
+    gate = race?.target,
     page = g.page,
     v = vehicles[p.car],
     home = page === "home",
@@ -261,11 +285,8 @@ function App() {
               <br />
               <em>THE TRAIL</em>
             </h1>
-            <button
-              className="primary"
-              onClick={() => (p.started ? g.begin() : g.go("journey"))}
-            >
-              {p.started ? "Continue Journey" : "Start Journey"}
+            <button className="primary" onClick={go("modes")}>
+              Game modes
               <ArrowRight />
             </button>
             <div className="pair">
@@ -303,10 +324,48 @@ function App() {
       {play && (
         <>
           <header>
-            <div className="chip">
-              {p.sky ? <Cloud /> : <Sun />}
-              {clock(p.hour)} · {name}
-            </div>
+            {race && gate ? (
+              <div className="raceHud">
+                {race.mode !== 2 && <b>P{race.rank}/6</b>}
+                {race.mode !== 2 && (
+                  <span>
+                    {race.player.next + 1}/{race.gates.length}
+                  </span>
+                )}
+                <span
+                  style={{
+                    color: gate === race.gates.at(-1) ? "#ff8b7b" : "#ffdf32",
+                  }}
+                >
+                  <i
+                    style={{
+                      transform:
+                        "rotate(" +
+                        (Math.atan2(gate.x - p.x, p.z - gate.z) - p.yaw) +
+                        "rad)",
+                    }}
+                  >
+                    ↑
+                  </i>{" "}
+                  {Math.ceil(distance(gate, p))} m
+                </span>
+                <b
+                  style={{
+                    color: race.player.left <= 300 ? "#ff8167" : "white",
+                  }}
+                >
+                  {race.mode === 1
+                    ? (race.elapsed / 60).toFixed(1)
+                    : Math.ceil(race.player.left / 60)}{" "}
+                  s
+                </b>
+              </div>
+            ) : (
+              <div className="chip">
+                {p.sky ? <Cloud /> : <Sun />}
+                {clock(p.hour)} · {name}
+              </div>
+            )}
             <div>
               {icon("Lights", Lightbulb, () => g.action("l"))}
               {icon("Camera", Camera, () => g.action("c"))}
@@ -314,14 +373,19 @@ function App() {
               {icon("Pause", Pause, go("pause"))}
             </div>
           </header>
-          <div className="compass">
-            {
-              ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
-                mod(Math.round((p.yaw * 4) / Math.PI), 8)
-              ]
-            }
-            　{Math.floor(mod((p.yaw * 180) / Math.PI, 360))}°
-          </div>
+          {race?.countdown ? (
+            <div className="countIn">{Math.ceil(race.countdown / 60)}</div>
+          ) : null}
+          {!race && (
+            <div className="compass">
+              {
+                ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
+                  mod(Math.round((p.yaw * 4) / Math.PI), 8)
+                ]
+              }
+              　{Math.floor(mod((p.yaw * 180) / Math.PI, 360))}°
+            </div>
+          )}
           {g.mode === 1 && <div className="dash">{speed} km/h</div>}
           <Mini />
           {g.map && (
@@ -332,15 +396,21 @@ function App() {
                 update();
               }}
             >
-              Tap map to {g.point ? "clear" : "pin"} · Close ×
+              {!race && "Tap map to " + (g.point ? "clear" : "pin") + " · "}
+              Close ×
             </button>
           )}
           <div className="speed">
             <strong>{speed}</strong> km/h　
             {g.drive.speed < 0 ? "R" : 1 + Math.floor(speed / 32)}
             <br />
-            {(g.session / 1000).toFixed(2)} km ·{" "}
-            {g.box ? "Sandbox" : "Lv " + level(p)}
+            {race
+              ? race.mode === 2
+                ? "Time Trial"
+                : race.racers.filter((r) => r.out).length + " out"
+              : (g.session / 1000).toFixed(2) +
+                " km · " +
+                (g.box ? "Sandbox" : "Lv " + level(p))}
           </div>
           <div className="hint">
             {g.drive.tipped || g.stuck > 100
@@ -353,7 +423,7 @@ function App() {
                   ? matchMedia("(pointer:coarse)").matches
                     ? "Hold ▲ to drive"
                     : "WASD to drive　 C camera　 Esc pause"
-                  : p.challenge && g.session < 5000
+                  : !race && p.challenge && g.session < 5000
                     ? "Trek · " + (g.session / 1000).toFixed(1) + " / 5 km"
                     : ""}
           </div>
@@ -372,34 +442,213 @@ function App() {
       )}
       {!home && !play && (
         <section
+          data-page={page}
           key={page}
           className={
             photo ? "photo" : garage || page === "journey" ? "preview" : ""
           }
         >
           <div className="heading">
-            {icon(
-              "Back",
-              ChevronLeft,
-              go(
-                g.active
-                  ? photo || page === "pause"
-                    ? "play"
-                    : "pause"
-                  : "home",
-              ),
+            {page === "results" ? (
+              <Trophy />
+            ) : (
+              icon(
+                "Back",
+                ChevronLeft,
+                go(
+                  page === "race setup" || page === "roam"
+                    ? "modes"
+                    : g.active
+                      ? photo || page === "pause"
+                        ? "play"
+                        : "pause"
+                      : "home",
+                ),
+              )
             )}
             <h2>
-              {page === "guide"
-                ? "How to play"
-                : page === "journey"
-                  ? "New journey"
-                  : page === "pause"
-                    ? "Paused"
-                    : page}
+              {page === "race setup"
+                ? modes[g.event]
+                : page === "roam"
+                  ? "Free Roam"
+                  : page === "modes"
+                    ? "Game modes"
+                    : page === "guide"
+                      ? "How to play"
+                      : page === "journey"
+                        ? "New journey"
+                        : page === "pause"
+                          ? "Paused"
+                          : page}
             </h2>
           </div>
-          {page === "pause" && (
+          {page === "modes" && (
+            <>
+              {modes.map((title, i) => (
+                <button
+                  key={title}
+                  className="modeCard"
+                  onClick={() => {
+                    if (i === 0) {
+                      g.go("roam");
+                      return;
+                    }
+                    g.event = i;
+                    g.eventCar = p.car;
+                    g.multiplayer = false;
+                    g.go("race setup");
+                  }}
+                >
+                  <b>0{i + 1}</b>
+                  <span>
+                    {title}
+                    <small>
+                      {
+                        [
+                          "Explore, change vehicles and shape your world",
+                          "Six racers · three podium places",
+                          "One finish · stay out of water",
+                          "20 seconds per gate · survive elimination",
+                        ][i]
+                      }
+                    </small>
+                  </span>
+                  <ArrowRight />
+                </button>
+              ))}
+            </>
+          )}
+          {page === "roam" && (
+            <>
+              <button
+                className="primary"
+                onClick={() => (p.started ? g.begin() : g.go("journey"))}
+              >
+                {p.started ? "Continue journey" : "Start journey"}
+                <ArrowRight />
+              </button>
+              {p.started && (
+                <button onClick={go("journey")}>New journey</button>
+              )}
+              <button onClick={go("garage")}>Garage</button>
+              <button onClick={go("world")}>World</button>
+            </>
+          )}
+          {page === "race setup" && (
+            <>
+              {g.event !== 2 && (
+                <div className="raceTabs">
+                  {["Single player", "Multiplayer"].map((label, i) => (
+                    <button
+                      key={label}
+                      aria-pressed={g.multiplayer === !!i}
+                      onClick={() => {
+                        g.multiplayer = !!i;
+                        update();
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {g.multiplayer ? (
+                <p className="coming">Multiplayer · Coming soon</p>
+              ) : (
+                <>
+                  <p className="rules">
+                    {g.event === 2
+                      ? "Beat a random 60–180 second limit. Reach the red finish on dry land. Use bridges to cross water."
+                      : g.event === 1
+                        ? "Race five bots for the podium. Pass yellow gates in order, then cross the red finish."
+                        : "Beat five bots. Each yellow gate resets your 20 seconds. Reach the red finish first or be the last racer left."}
+                  </p>
+                  {g.event !== 2 && (
+                    <>
+                      {select(
+                        "Bot difficulty",
+                        difficulties,
+                        g.difficulty,
+                        (n) => (g.difficulty = n),
+                      )}
+                      {select(
+                        "Gates incl. finish",
+                        ["10", "15", "20"],
+                        g.length,
+                        (n) => (g.length = n),
+                      )}
+                    </>
+                  )}
+                  {select(
+                    "Starting region",
+                    regions,
+                    g.start,
+                    (n) => (g.start = n),
+                  )}
+                  {select(
+                    "Vehicle",
+                    vehicles.map((v) => v.name),
+                    g.eventCar,
+                    (n) => {
+                      g.eventCar = n;
+                    },
+                  )}
+                  <button
+                    className="primary"
+                    disabled={!g.raceAllowed}
+                    onClick={() => g.startRace()}
+                  >
+                    {g.raceAllowed
+                      ? g.event === 2
+                        ? "Start trial"
+                        : "Start race"
+                      : "Unlock at level " + vehicles[g.eventCar].level}
+                    <ArrowRight />
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {page === "results" && race && (
+            <>
+              <div className="finishTitle">{race.result}</div>
+              <div>
+                {modes[race.mode]} · {(race.elapsed / 60).toFixed(2)} s
+              </div>
+              {race.standings.map((r) => (
+                <div className="raceLine" key={r.name}>
+                  <b>
+                    {r.place
+                      ? ["", "🥇", "🥈", "🥉", "4", "5", "6"][r.place]
+                      : "–"}{" "}
+                    {r.name}
+                  </b>
+                  <span>
+                    {r.out
+                      ? "Out"
+                      : r.place
+                        ? (r.time / 60).toFixed(2) + " s"
+                        : r.next + " / " + race.gates.length + " gates"}
+                  </span>
+                </div>
+              ))}
+              <button className="primary" onClick={() => g.startRace(true)}>
+                Retry course
+              </button>
+              <button onClick={() => g.leaveRace()}>Game modes</button>
+            </>
+          )}
+          {page === "pause" && race && (
+            <>
+              <button className="primary" onClick={go("play")}>
+                Resume
+              </button>
+              <button onClick={() => g.recover()}>Return to last gate</button>
+              <button onClick={() => g.startRace(true)}>Restart race</button>
+              <button onClick={() => g.leaveRace()}>Quit race</button>
+            </>
+          )}
+          {page === "pause" && !race && (
             <>
               <button className="primary" onClick={go("play")}>
                 Resume <Play />

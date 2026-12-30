@@ -1,6 +1,15 @@
 # Beyond the Trail
 
-An endless single-player off-road game for WebGL2 browsers. Start Journey opens the expedition setup. Choose a seed, region, vehicle and weather, then press Drive. Turn on Sandbox to try the entire garage with separate local progress.
+An endless single-player off-road game for WebGL2 browsers. Open Game modes and choose Free Roam to start or continue a journey. Choose a seed, region, vehicle and weather, then press Drive. Turn on Sandbox to try the entire garage with separate local progress.
+
+## Game modes
+
+- Free Roam lets you explore, change vehicles and adjust world settings.
+- Trophy Race puts you against five non-colliding bots. Clear 10, 15 or 20 gates in order, including the finish. The first three earn podium places.
+- Time Trial gives you 60–180 seconds to reach one random finish. Entering water or running out of time ends the trial.
+- Race Against Time gives each racer 20 seconds per gate. Missing a deadline eliminates that racer. Finish first or be the only racer left before anyone finishes.
+
+Both bot races offer Easy, Medium and Hard. Multiplayer is marked Coming soon. Follow the arrow and minimap toward the current yellow gate or red finish. Courses follow roads in your chosen starting region. Recovery returns you to the last cleared gate without extending the timer. Retry uses the same course. Race sessions keep your Free Roam save separate.
 
 ## Development
 
