@@ -9,7 +9,7 @@ import { Effects } from "./effects";
 
 import * as T from "three";
 import { Land } from "./world";
-import { car } from "./car";
+import { car, parkOnTerrain } from "./car";
 import { Sound } from "./audio";
 import { Drive } from "./drive";
 import { Sky } from "./sky";
@@ -523,6 +523,7 @@ export class Engine {
       if (play) w.rotation.x -= (d.spin * dt) / m.r;
       w.rotation.y = !m.tracks && f > 0 ? -d.steer * 0.43 : 0;
     }
+    if (this.page === "home") parkOnTerrain(m, p, t);
     if (play) m.tracks?.(d.spin * dt, d.steer);
     let cam = this.camera,
       width = innerWidth,

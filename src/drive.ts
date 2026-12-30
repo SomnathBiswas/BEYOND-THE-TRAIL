@@ -238,17 +238,18 @@ export class Drive {
       const lateral = this.steer * s;
       const limitPitch = Math.PI / 4;
       const targetPitch =
-        stunt && tilt
-          ? tilt * limitPitch * clamp(Math.abs(s) / 4)
-          : force * 0.005;
+        stunt && tilt ? tilt * limitPitch * clamp(Math.abs(s) / 4) : 0;
       // Settle onto the closest equivalent orientation after a full flip.
       const relative = this.pitch - angle;
       const current = Math.atan2(Math.sin(relative), Math.cos(relative));
-      const offset = clamp(
-        current + (targetPitch - current) * 0.14,
-        -limitPitch,
-        limitPitch,
-      );
+      const offset =
+        targetPitch === 0
+          ? 0
+          : clamp(
+              current + (targetPitch - current) * 0.14,
+              -limitPitch,
+              limitPitch,
+            );
       this.pitch = angle + offset;
       if (stunt) this.stuntLift = halfLength * Math.abs(Math.sin(offset));
       const lean = bike
@@ -257,10 +258,15 @@ export class Drive {
       this.roll += (Math.atan(bank) + lean - this.roll) * 0.13;
       if (!bike && Math.abs(this.roll) > 0.95 && Math.abs(s) > 4)
         this.tipped = true;
-    } else if (stunt) {
-      const pitchInput = tilt || (brake ? -1 : clamp(gas, -1, 1));
-      this.pitch += pitchInput * dt * (bike ? 2.6 : 1.85);
-      if (!unlimited) this.pitch = clamp(this.pitch, -Math.PI / 4, Math.PI / 4);
+    } else {
+      this.roll = 0;
+      if (stunt && tilt) {
+        this.pitch += tilt * dt * (bike ? 2.6 : 1.85);
+        if (!unlimited)
+          this.pitch = clamp(this.pitch, -Math.PI / 4, Math.PI / 4);
+      } else {
+        this.pitch = 0;
+      }
     }
     this.spin = s + (brake ? 0 : gas * (1 - power) * 9);
     this.body.setLinvel(

@@ -30,7 +30,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | WASD or arrow keys | Accelerate, brake, reverse and turn |
 | Space | Handbrake |
 | Left Shift / Left Ctrl | Stoppie / wheelie on bikes, ATV and Monster Truck. Ground tilt is limited to 45°. Bikes and ATV can flip freely in flight. |
-| W / S in air | Nose up / down on Dirt Bike, Adventure Bike, ATV and Monster Truck |
+| Release tilt | Match the ground slope or level out horizontally in flight. Throttle and braking do not tilt the vehicle. |
 | C / drag | Cycle views / orbit |
 | R / B / H or L | Recover on trail / horn / headlights |
 | M | Expand or close map. Tap the expanded map to add or clear a pin |

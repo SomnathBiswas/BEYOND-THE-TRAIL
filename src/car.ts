@@ -892,3 +892,38 @@ bool coated=distance(diffuseColor.rgb,basePaint)<.007;
   }
   return { tracks, decal, mud, root, body, rider, wheels, r, L, W, brake };
 }
+
+// Fit the parked chassis to the contact patches independently of the live drive.
+export function parkOnTerrain(
+  model: ReturnType<typeof car>,
+  p: Pick<Save, "x" | "z" | "yaw">,
+  land: { ground(x: number, z: number): number },
+) {
+  const { root, wheels, W, L, r, tracks } = model;
+  if (wheels.length === 2) return;
+  const a = Math.sin(p.yaw),
+    c = Math.cos(p.yaw);
+  const sample = (x: number, z: number) =>
+    land.ground(p.x + x * c - z * a, p.z + z * c + x * a);
+  const fl = sample(-W, -L),
+    fr = sample(W, -L);
+  const rl = sample(-W, L),
+    rr = sample(W, L);
+  const pitch = Math.atan((fl + fr - rl - rr) / (4 * L));
+  const bank = W ? (fr + rr - fl - rl) / (4 * W) : 0;
+  root.rotation.set(pitch, -p.yaw, Math.atan(bank * Math.cos(pitch)), "YXZ");
+  root.position.y = (fl + fr + rl + rr) / 4;
+  if (tracks) return;
+  // Let each wheel follow bumps, including the pickup's third axle.
+  const foot = new T.Vector3();
+  const up = new T.Vector3(0, 1, 0).applyQuaternion(root.quaternion);
+  for (const wheel of wheels) {
+    wheel.rotation.y = 0;
+    foot
+      .set(wheel.position.x, 0, wheel.position.z)
+      .applyQuaternion(root.quaternion);
+    const gap =
+      land.ground(p.x + foot.x, p.z + foot.z) - root.position.y - foot.y;
+    wheel.position.y = r + gap * up.y;
+  }
+}

@@ -330,21 +330,18 @@ test("forward performance drops to 80% off-road and returns on road", () => {
   }
   d.world.free();
 });
-test("airborne pitch changes only on stunt vehicles without changing flight path", () => {
+test("throttle and braking leave every vehicle level in flight", () => {
   const land = new Land(42),
     d = new Drive();
   land.ground = () => 0;
   for (const car of vehicles.keys()) {
     const p = { ...fresh(), car };
-    for (const key of ["w", "s"]) {
+    for (const key of ["w", "s", " "]) {
       d.reset(p, land);
       d.y = 5;
       d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
       for (let i = 0; i < 12; i++) d.step(p, land, new Set([key]));
-      assert.equal(
-        Math.sign(d.pitch),
-        [1, 2, 5, 6].includes(car) ? (key === "w" ? 1 : -1) : 0,
-      );
+      assert.equal(d.pitch, 0);
       assert.equal(d.speed, 10);
     }
   }
@@ -370,7 +367,7 @@ test("midair steering rotates the bike without redirecting momentum", () => {
   d.y = 5;
   d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
   for (let i = 0; i < 12; i++) d.step(p, land, new Set(["d", "w"]));
-  assert.ok(p.yaw > 0 && d.pitch > 0);
+  assert.ok(p.yaw > 0 && d.pitch === 0);
   assert.ok(Math.abs(p.x) < 1e-5);
   d.world.free();
 });
@@ -415,11 +412,16 @@ test("tilt is capped on ground and free in flight for bikes and ATV", () => {
       d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
       for (let i = 0; i < 60; i++) d.step(p, land, keys);
       assert.ok(sign * d.pitch > 0.78 && sign * d.pitch <= Math.PI / 4);
+      d.step(p, land, new Set(["w"]));
+      assert.equal(d.pitch, 0);
+      assert.equal(d.stuntLift, 0);
       d.y = 100;
-      for (let i = 0; i < 90; i++) d.step(p, land, keys);
+      for (let i = 0; i < 120; i++) d.step(p, land, keys);
       assert.ok(
         car === 6 ? sign * d.pitch <= Math.PI / 4 : sign * d.pitch > Math.PI,
       );
+      d.step(p, land, new Set(["s"]));
+      assert.equal(d.pitch, 0);
     }
   }
   d.world.free();
@@ -440,6 +442,46 @@ test("steeper grades progressively slow every model and block cliffs", () => {
       last = d.speed;
     }
     assert.equal(last, 0);
+  }
+  d.world.free();
+});
+
+test("home parking fits sloped terrain except for motorcycles", async () => {
+  const { car, parkOnTerrain } = await import("../src/car.ts");
+  const land = { ground: (x, z) => 4 + x * 0.25 - z * 0.3 };
+  for (const id of vehicles.keys()) {
+    const p = { ...fresh(), car: id, x: 5, z: 2, yaw: 0.65 };
+    const m = car(p);
+    parkOnTerrain(m, p, land);
+    if ([1, 5].includes(id)) {
+      assert.equal(m.root.rotation.x, 0);
+      assert.equal(m.root.position.y, 0);
+      continue;
+    }
+    for (const w of m.wheels) {
+      const foot = w.position.clone();
+      foot.y = m.tracks ? 0 : foot.y - m.r;
+      foot.applyQuaternion(m.root.quaternion);
+      assert.ok(
+        Math.abs(
+          foot.y + m.root.position.y - land.ground(p.x + foot.x, p.z + foot.z),
+        ) < 1e-6,
+      );
+    }
+  }
+});
+
+test("releasing tilt restores the incline on the next tick", () => {
+  const land = new Land(42),
+    d = new Drive();
+  land.ground = (_, z) => -z * 0.25;
+  for (const car of [1, 2, 5, 6]) {
+    const p = { ...fresh(), car };
+    d.reset(p, land);
+    d.body.setLinvel({ x: 0, y: 0, z: -8 }, true);
+    d.step(p, land, new Set(["shiftleft"]));
+    d.step(p, land, new Set(["w"]));
+    assert.ok(Math.abs(d.pitch - Math.atan(0.25)) < 1e-6);
   }
   d.world.free();
 });
