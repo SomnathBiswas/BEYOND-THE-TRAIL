@@ -448,7 +448,7 @@ export function car(p: Save) {
       rear = L + 0.61,
       base = h + 0.04,
       top = base + 0.71,
-      roof = top + 0.78;
+      roof = top + (jeep ? 1.012 : 0.78);
     const start = pick ? -0.92 : big ? -0.75 : -0.64,
       end = pick ? 0.99 : big ? 0.36 : 1.57;
     box(black, 0, base, 0, 1.39, 0.24, 2 * L + 0.85);
@@ -471,7 +471,7 @@ export function car(p: Save) {
           0.02,
         );
       box(silver, 0, base + 0.145, front - 0.218, 0.49, 0.115, 0.099);
-      windowPane(top + 0.39, start + 0.14, 1.66, 0.83, 0.345);
+      windowPane(top + 0.506, start + 0.14, 1.66, 1.05, 0.27);
       tube(
         black,
         [-0.86, roof, start + 0.28],
@@ -745,6 +745,68 @@ export function car(p: Save) {
     root.add(rider);
   }
   const paint = batch(body);
+  // Cockpit coordinates are relative to the left seat cushion.
+  function seatedDriver(x: number, y: number, z: number) {
+    const driver = new T.Group();
+    driver.name = "Driver";
+    driver.position.set(x, y, z);
+    target = driver;
+    const suit = 0x303c50,
+      harness = 0xe56d23;
+    box(suit, 0, 0.35, 0, 0.363, 0.446, 0.254, 0.08, 0.075);
+    box(black, 0, 0.176, -0.06, 0.36, 0.169, 0.31, 0, 0.05);
+    box(black, 0, 0.562, 0.015, 0.206, 0.131, 0.178, 0, 0.042);
+    const wheelZ = -0.37;
+    part(
+      new T.TorusGeometry(0.149, 0.017, 7, 22),
+      tire,
+      0,
+      0.419,
+      wheelZ,
+    ).rotation.x = 0.35;
+    tube(black, [0, 0.419, wheelZ], [0, 0.238, -0.61], 0.04);
+    tube(black, [0, 0.419, wheelZ], [0, 0.28, wheelZ - 0.05], 0.014);
+    cyl(silver, 0, 0.419, wheelZ, 0.042, 0.044, true);
+    for (const side of [-1, 1]) {
+      const hand: Point = [side * 0.145, 0.45, wheelZ + 0.01];
+      const elbow: Point = [side * 0.223, 0.314, -0.173];
+      const knee: Point = [side * 0.109, 0.19, -0.365];
+      tube(black, [0, 0.419, wheelZ], hand, 0.013);
+      tube(suit, [side * 0.098, 0.176, -0.036], knee, 0.083);
+      tube(black, knee, [side * 0.112, -0.065, -0.531], 0.068);
+      box(
+        black,
+        side * 0.112,
+        -0.083,
+        -0.557,
+        0.137,
+        0.121,
+        0.219,
+        -0.27,
+        0.035,
+      );
+      tube(suit, [side * 0.155, 0.49, 0], elbow, 0.071);
+      tube(suit, elbow, hand, 0.057);
+      box(black, ...hand, 0.088, 0.104, 0.103, 0, 0.028);
+      box(harness, side * 0.105, 0.369, -0.129, 0.045, 0.37, 0.023, 0.08);
+      box(silver, side * 0.105, 0.332, -0.143, 0.057, 0.058, 0.017);
+      part(new T.SphereGeometry(0.075, 10, 7), suit, side * 0.158, 0.485, 0);
+    }
+    batch(driver);
+    const helmet = new T.Group();
+    helmet.name = "Helmet";
+    buildHelmet(helmet);
+    batch(helmet);
+    helmet.scale.setScalar(0.79);
+    helmet.position.set(0, 0.716, -0.028);
+    driver.add(helmet);
+    body.add(driver);
+    target = body;
+  }
+  if (k === 0) seatedDriver(-0.39, h + 0.775, 0.038);
+  if (bug) seatedDriver(-0.33, 0.65, 0.02);
+  if (tracked) seatedDriver(-0.34, 0.86, 0.63);
+
   if (k === 5) body.add(windscreen());
   const decal = graphics(p.livery, k);
   const panel = new T.Vector4(

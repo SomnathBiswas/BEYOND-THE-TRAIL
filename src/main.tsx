@@ -694,9 +694,9 @@ function App() {
                 <br />
                 C　Switch camera
                 <br />
-                L　Headlights
+                H / L　Headlights
                 <br />
-                H　Horn
+                B　Horn
                 <br />
                 R　Return to trail
                 <br />

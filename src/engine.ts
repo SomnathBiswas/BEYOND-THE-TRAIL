@@ -165,8 +165,8 @@ export class Engine {
     }
     if (key === "p") this.go("photo");
     if (key === "m") this.map = !this.map;
-    if (key === "l") this.lights = !(this.lights ?? this.night);
-    if (key === "h") this.sound.tone(this.p);
+    if (key === "l" || key === "h") this.lights = !(this.lights ?? this.night);
+    if (key === "b") this.sound.tone(this.p);
     if (key === "r") this.recover();
   }
   get night() {

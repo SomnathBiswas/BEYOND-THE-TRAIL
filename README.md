@@ -21,7 +21,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | WASD or arrow keys | Accelerate, brake, reverse and turn |
 | Space | Handbrake |
 | C / drag | Cycle views / orbit |
-| R / H / L | Recover on trail / horn / headlights |
+| R / B / H or L | Recover on trail / horn / headlights |
 | M | Expand or close map. Tap the expanded map to add or clear a pin |
 | P / Esc | Photo mode / pause or return |
 

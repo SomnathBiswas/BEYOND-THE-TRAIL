@@ -17,6 +17,10 @@ test("all vehicle exports load with articulated wheels", async () => {
     );
     assert.ok(model.scene.getObjectByName("Wheel1"));
     assert.ok(model.scene.getObjectByName("Body"));
+    if (["Jeep", "Buggy", "Trail Crawler"].includes(v.name))
+      assert.ok(
+        model.scene.getObjectByName("Driver")?.getObjectByName("Helmet"),
+      );
     if (v.name === "Pickup Truck")
       assert.ok(model.scene.getObjectByName("Wheel5"));
     if (v.name === "Trail Crawler")
@@ -236,4 +240,42 @@ test("crawler belts advance independently and reverse", async () => {
   model.tracks(-0.5, 0.7);
   assert.equal(z(0), start);
   assert.equal(z(right), start);
+});
+
+test("all vehicles retain momentum off-road through 40 degrees and slow above it", () => {
+  const land = new Land(42),
+    drive = new Drive();
+  land.path = () => 12;
+  for (const [car, v] of vehicles.entries()) {
+    const p = { ...fresh(), car };
+    for (const angle of [0, 40, 41, -45]) {
+      land.ground = (_, z) => -z * Math.tan((angle * Math.PI) / 180);
+      for (const surface of ["sand", "water", "mud", "grass"]) {
+        land.surface = () => surface;
+        drive.reset(p, land);
+        drive.body.setLinvel({ x: 0, y: 0, z: -v.speed }, true);
+        drive.step(p, land, new Set(["w"]));
+        if (angle > 40) assert.ok(drive.speed < v.speed, v.name);
+        else assert.equal(drive.speed, v.speed, v.name);
+      }
+    }
+  }
+  drive.world.free();
+});
+test("coasting across the road edge preserves speed and Space applies 40% of old damping", () => {
+  const land = new Land(42),
+    drive = new Drive(),
+    p = fresh();
+  land.ground = () => 0;
+  land.path = (_, z) => -z;
+  land.surface = (_, z) => (z < -4 ? "mud" : "road");
+  drive.reset(p, land);
+  drive.body.setLinvel({ x: 0, y: 0, z: -15 }, true);
+  for (let frame = 0; frame < 60; frame++) drive.step(p, land, new Set());
+  assert.ok(p.z < -4);
+  assert.equal(drive.speed, 15);
+  drive.step(p, land, new Set([" "]));
+  assert.equal(drive.speed, 14.5);
+  assert.equal(drive.spin, drive.speed);
+  drive.world.free();
 });

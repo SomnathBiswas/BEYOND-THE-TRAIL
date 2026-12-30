@@ -115,14 +115,6 @@ export class Drive {
     const halfWidth = bike ? 0 : p.car === 2 ? 0.58 : p.car === 6 ? 1.28 : 0.99;
     const wet = rain ? clamp(p.intensity) : 0;
     const patch = t.surface(x, z);
-    const resistance =
-      patch === "water"
-        ? 0.92
-        : patch === "mud"
-          ? 0.49
-          : patch === "sand"
-            ? 0.37
-            : 0;
     const surface =
       patch === "water"
         ? 0.54
@@ -210,23 +202,20 @@ export class Drive {
       surface * (off ? v.traction / 100 : 1) * (allDrive ? 1.25 : 1);
     const power = clamp(traction * load);
     this.slip = Math.abs(lat) + Math.abs(gas) * (1 - power) * 6;
-    this.spin = brake ? 0 : s + gas * (1 - power) * 9;
     if (grounded) {
       const braking = gas * s < 0;
       const force = gas * (braking ? 17 * Math.sqrt(surface) : v.accel * power);
-      s += (force - slope * 8) * dt;
-      s *=
-        1 -
-        dt *
-          (0.14 +
-            resistance +
-            (b === 2 ? 0.15 : 0) +
-            (off ? 0.1 : 0) +
-            (gas ? 0 : 0.48) +
-            brake * 5);
-      s = clamp(s, -8, v.speed);
+      // Surface grip influences acceleration, never cruising speed.
+      const steep = slope > Math.tan((40 * Math.PI) / 180) + 1e-9;
+      if (steep && s >= 0 && gas >= 0) {
+        s = Math.max(0, s - slope * 8 * dt);
+      } else {
+        s = clamp(s + force * dt, -8, v.speed);
+      }
+      // Retain 40% of the original 5/s handbrake damping.
+      if (brake) s *= 1 - 2 * dt;
       lat *= 1 - grip * dt;
-      if (!gas && Math.abs(s) < 0.12) s = 0;
+      if (brake && !gas && Math.abs(s) < 0.12) s = 0;
       const lateral = this.steer * s;
       this.pitch += (Math.atan(slope) + force * 0.005 - this.pitch) * 0.14;
       const lean = bike
@@ -236,6 +225,7 @@ export class Drive {
       if (!bike && Math.abs(this.roll) > 0.95 && Math.abs(s) > 4)
         this.tipped = true;
     }
+    this.spin = s + (brake ? 0 : gas * (1 - power) * 9);
     this.body.setLinvel(
       { x: a * s + c * lat, y: 0, z: -c * s + a * lat },
       true,
