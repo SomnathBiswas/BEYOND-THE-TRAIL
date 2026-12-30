@@ -10,7 +10,7 @@ const dark = 0x17202a,
   gold = 0xe59b30,
   alloy = 0x44515e;
 
-// Elliptical sections follow the spine of the tank, seat, helmet and jersey.
+// Elliptical sections follow the spine of the tank, seat and jersey.
 function shell(rows: Section[], vertical: boolean) {
   const v: number[] = [],
     faces: number[] = [],
@@ -349,50 +349,4 @@ export function motocross(body: T.Group, rider: T.Group, paint: string) {
     oval(rubber, ...hand, 0.068, 0.058, 0.071);
     box(alloy, s * 0.37, 1.318, -0.508, 0.095, 0.02, 0.062, 0.24, 0.009);
   }
-  // Full-face shell, goggle strap, lens, peak and ventilated chin guard.
-  add(
-    white,
-    shell(
-      [
-        [1.618, -0.127, 0.136, 0.151],
-        [1.697, -0.136, 0.18, 0.202],
-        [1.826, -0.133, 0.186, 0.219],
-        [1.914, -0.127, 0.151, 0.183],
-        [1.959, -0.12, 0.091, 0.114],
-        [1.972, -0.12, 0.036, 0.046],
-      ],
-      true,
-    ),
-  );
-  add(
-    dark,
-    shell(
-      [
-        [1.755, -0.135, 0.192, 0.224],
-        [1.825, -0.135, 0.195, 0.228],
-      ],
-      true,
-    ),
-  );
-  oval(dark, 0, 1.796, -0.302, 0.172, 0.081, 0.108);
-  oval(0x157385, 0, 1.797, -0.322, 0.154, 0.062, 0.096);
-  oval(0x8ce4e3, 0, 1.823, -0.397, 0.089, 0.009, 0.019);
-  box(white, 0, 1.684, -0.311, 0.253, 0.131, 0.203, 0.19, 0.054);
-  box(dark, 0, 1.678, -0.408, 0.127, 0.064, 0.024, 0.19, 0.011);
-  for (let i = -1; i <= 1; i++)
-    box(alloy, i * 0.034, 1.677, -0.421, 0.012, 0.045, 0.006, 0.19);
-  add(
-    paint,
-    shell(
-      [
-        [-0.493, 1.888, 0.103, 0.009],
-        [-0.431, 1.91, 0.178, 0.019],
-        [-0.283, 1.906, 0.193, 0.028],
-        [-0.151, 1.875, 0.169, 0.024],
-      ],
-      false,
-    ),
-  );
-  for (const s of [-1, 1])
-    oval(paint, s * 0.17, 1.795, -0.127, 0.029, 0.039, 0.057);
 }

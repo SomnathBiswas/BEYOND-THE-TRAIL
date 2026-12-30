@@ -1,3 +1,4 @@
+import { buildHelmet } from "./helmet.ts";
 import { motocross } from "./motocross.ts";
 import { graphics } from "./livery.ts";
 import * as T from "three";
@@ -380,6 +381,12 @@ export function car(p: Save) {
     rider.children[0].position.y = -1;
     rider.position.y = 1;
     rider.name = "Rider";
+    const helmet = new T.Group();
+    buildHelmet(helmet);
+    batch(helmet);
+    helmet.name = "Helmet";
+    helmet.position.set(0, 0.79, -0.124);
+    rider.add(helmet);
     root.add(rider);
   } else {
     if (bike) {
