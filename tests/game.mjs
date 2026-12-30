@@ -17,9 +17,17 @@ test("all vehicle exports load with articulated wheels", async () => {
     );
     assert.ok(model.scene.getObjectByName("Wheel1"));
     assert.ok(model.scene.getObjectByName("Body"));
-    if (v.name === "Dirt Bike") {
+    if (["Dirt Bike", "Adventure Bike", "ATV"].includes(v.name)) {
       assert.ok(model.scene.getObjectByName("Rider")?.children[0].isMesh);
       assert.equal(model.scene.getObjectByName("Helmet")?.parent.name, "Rider");
+      if (v.name === "Adventure Bike") {
+        assert.ok(model.scene.getObjectByName("Windscreen")?.material.transparent);
+      }
+      if (v.name === "ATV") {
+        assert.ok(model.scene.getObjectByName("Wheel2"));
+        assert.ok(model.scene.getObjectByName("Wheel3"));
+        continue;
+      }
       const front = model.scene.getObjectByName("Wheel0");
       const rear = model.scene.getObjectByName("Wheel1");
       assert.ok(front.position.z < rear.position.z);

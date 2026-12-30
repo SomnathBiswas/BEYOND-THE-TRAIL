@@ -1,5 +1,5 @@
 import { buildHelmet } from "./helmet.ts";
-import { motocross } from "./motocross.ts";
+import { buildRide, windscreen } from "./motocross.ts";
 import { graphics } from "./livery.ts";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -147,7 +147,7 @@ export function car(p: Save) {
         );
       }
       cyl(black, 0, 0, 0, 0.075, 0.15);
-      if (k === 1) {
+      {
         const x = z < 0 ? 0.072 : -0.094;
         part(
           new T.TorusGeometry(0.105, 0.014, 6, 24),
@@ -166,7 +166,40 @@ export function car(p: Save) {
           );
         }
         cyl(gold, x, 0, 0, 0.051, 0.016);
-      } else cyl(silver, 0.055, 0, 0, 0.121, 0.015);
+      }
+    } else if (k === 2) {
+      const casing = new T.TorusGeometry(0.241, 0.088, 10, 32);
+      casing.scale(1, 1, 2.19);
+      part(casing, tire, 0, 0, 0).rotation.y = Math.PI / 2;
+      cyl(black, 0, 0, 0, 0.183, 0.279);
+      for (const side of [-1, 1]) {
+        const x = side * 0.146;
+        part(
+          new T.TorusGeometry(0.153, 0.018, 6, 22),
+          silver,
+          x,
+          0,
+          0,
+        ).rotation.y = Math.PI / 2;
+        cyl(silver, x, 0, 0, 0.058, 0.053);
+        for (let j = 0; j < 6; j++) {
+          const a = (j * Math.PI) / 3;
+          tube(
+            0x687782,
+            [x, 0, 0],
+            [x, 0.149 * Math.cos(a), 0.149 * Math.sin(a)],
+            0.021,
+          );
+          cyl(
+            black,
+            side * 0.174,
+            0.038 * Math.cos(a),
+            0.038 * Math.sin(a),
+            0.009,
+            0.012,
+          );
+        }
+      }
     } else {
       cyl(tire, 0, 0, 0, r * 0.966, w);
       for (let a of [-1, 1]) {
@@ -184,7 +217,23 @@ export function car(p: Save) {
           );
       }
     }
-    if (k === 1) {
+    if (k === 2) {
+      for (let j = 0; j < 22; j++)
+        for (const side of [-1, 1]) {
+          const a = ((j + 0.22 * side) * Math.PI) / 11;
+          const tread = box(
+            0x2b3037,
+            side * 0.084,
+            0.313 * Math.cos(a),
+            0.313 * Math.sin(a),
+            0.178,
+            0.041,
+            0.052,
+            a,
+          );
+          tread.rotation.y = side * 0.39;
+        }
+    } else if (bike) {
       for (let j = 0; j < 30; j++)
         for (let side = -1; side <= 1; side++) {
           const a = ((j + (side ? 0.5 : 0)) * Math.PI) / 15,
@@ -375,8 +424,8 @@ export function car(p: Save) {
       spare.rotation.y = Math.PI / 2;
       root.add(spare);
     }
-  } else if (k === 1) {
-    motocross(body, rider, c);
+  } else {
+    buildRide(body, rider, c, k === 1 ? "mx" : k === 2 ? "atv" : "adv");
     batch(rider);
     rider.children[0].position.y = -1;
     rider.position.y = 1;
@@ -388,112 +437,15 @@ export function car(p: Save) {
     helmet.position.set(0, 0.79, -0.124);
     rider.add(helmet);
     root.add(rider);
-  } else {
-    if (bike) {
-      box(c, 0, 0.91, -0.79, 0.24, 0.086, 0.68, -0.12, 0.039);
-      box(c, 0, 0.93, 0.64, 0.32, 0.095, 0.68, 0.18, 0.04);
-      box(c, 0, 0.94, -0.26, 0.45, 0.37, 0.58, -0.23, 0.14);
-      cyl(black, 0, 0.54, 0, 0.208, 0.44);
-      for (const side of [-1, 1]) {
-        const x = side * 0.12;
-        tube(gold, [x, r, -L], [x, 1.18, -0.49], 0.043);
-        tube(black, [x, r, L], [x, 0.55, -0.22], 0.048);
-        tube(c, [x, 0.55, -0.22], [x, 0.94, 0.49], 0.043);
-        cyl(silver, side * 0.23, 0.54, 0, 0.138, 0.032);
-        tube(silver, [x, 0.52, 0.13], [side * 0.22, 0.83, 0.86], 0.059);
-        cyl(black, side * 0.22, 0.83, 0.86, 0.047, 0.065, true);
-        if (k === 5) {
-          box(0x596367, side * 0.381, 0.87, 0.59, 0.32, 0.48, 0.59, 0, 0.064);
-          box(silver, side * 0.381, 1.09, 0.59, 0.34, 0.076, 0.61);
-          box(gold, side * 0.38, 0.93, 0.891, 0.21, 0.047, 0.02);
-          tube(
-            black,
-            [side * 0.31, 1.16, -0.54],
-            [side * 0.43, 1.39, -0.61],
-            0.014,
-          );
-          box(glass, side * 0.43, 1.39, -0.61, 0.15, 0.097, 0.05, 0, 0.02);
-        }
-      }
-      if (k === 5) {
-        box(glass, 0, 1.29, -0.76, 0.54, 0.47, 0.075, 0.29);
-        box(black, 0, 1.17, 0.81, 0.65, 0.48, 0.47, 0, 0.08);
-        box(silver, 0, 1.36, 0.81, 0.67, 0.09, 0.49);
-        box(0xe34d31, 0, 1.24, 1.05, 0.48, 0.048, 0.019);
-      }
-    } else {
-      box(black, 0, 0.64, -0.8, 1.04, 0.42, 0.29, 0, 0.09);
-      for (const side of [-1, 1]) {
-        box(cream, side * 0.35, 0.71, -0.95, 0.24, 0.105, 0.048);
-        box(black, side * 0.55, 0.45, 0, 0.38, 0.107, 0.82);
-        tube(
-          silver,
-          [side * 0.55, 0.34, -0.94],
-          [side * 0.55, 0.74, -1.08],
-          0.044,
-        );
-        for (const end of [-1, 1]) {
-          tube(
-            black,
-            [side * 0.54, 0.94, 0.58 * end],
-            [side * 0.54, 0.94, 1.05 * end],
-            0.032,
-          );
-          for (let j = 0; j < 4; j++)
-            box(black, 0, 0.94, end * (0.58 + j * 0.15), 1.14, 0.052, 0.062);
-        }
-      }
-      tube(silver, [-0.55, 0.74, -1.08], [0.55, 0.74, -1.08], 0.043);
-    }
-    box(c, 0, 0.65, 0, bike ? 0.39 : 0.63, 0.42, 1.51, 0.12, 0.14);
-    box(black, 0, 0.91, 0.27, 0.42, 0.15, 0.94);
-    for (let a of [-1, 1]) {
-      target = rider;
-      tube(0x243547, [a * 0.21, 1.49, -0.04], [a * 0.34, 1.24, -0.27], 0.092);
-      tube(cream, [a * 0.34, 1.24, -0.27], [a * 0.38, 1.15, -0.55], 0.074);
-      box(black, a * 0.38, 1.15, -0.55, 0.146, 0.135, 0.15, 0, 0.05);
-      box(
-        black,
-        a * (bike ? 0.26 : 0.42),
-        0.55,
-        -0.045,
-        0.18,
-        0.23,
-        0.34,
-        0,
-        0.049,
-      );
-      box(black, a * (bike ? 0.23 : 0.39), 0.8, 0.04, 0.17, 0.64, 0.23, 0.36);
-
-      target = body;
-      if (!bike)
-        for (let b of [-1, 1])
-          box(c, a * 0.55, 0.8, b * 0.72, 0.45, 0.13, 0.88, 0, 0.06);
-    }
-    target = rider;
-    box(c, 0, 1.29, 0.03, 0.53, 0.65, 0.35, -0.22, 0.12);
-    box(0xffecd7, 0, 1.83, -0.09, 0.49, 0.5, 0.54, 0, 0.19);
-    box(glass, 0, 1.84, -0.26, 0.51, 0.2, 0.29, 0, 0.08);
-    box(black, 0, 1.83, -0.085, 0.5, 0.127, 0.55, 0, 0.055);
-    box(c, 0, 1.995, -0.38, 0.51, 0.047, 0.33, 0.13, 0.021);
-    box(0x273943, 0, 1.32, 0.222, 0.38, 0.48, 0.17, -0.22, 0.078);
-    box(cream, 0, 1.35, 0.31, 0.29, 0.063, 0.022, -0.22);
-    batch(rider);
-    rider.children[0].position.y = -1;
-    rider.position.y = 1;
-    root.add(rider);
-    target = body;
-    box(black, 0, 1.15, -0.55, 1, 0.07, 0.07);
-    box(0xffffdc, 0, 1, -0.77, 0.22, 0.2, 0.12);
-    box(0xff2222, 0, 0.85, 0.77, 0.18, 0.09, 0.09);
   }
   const paint = batch(body);
+  if (k === 5) body.add(windscreen());
   const decal = graphics(p.livery, k);
   const panel = new T.Vector4(
-    bike ? 0.94 : small ? 0.65 : bug ? 0.73 : h + 0.38,
+    k === 5 ? 1.038 : bike ? 0.94 : small ? 0.73 : bug ? 0.73 : h + 0.38,
     bike ? 0.35 : small ? 0.38 : bug ? 0.43 : 0.62,
     bike ? 0.8 : small ? 1.37 : bug ? 1.74 : 2.55,
-    bike ? -0.26 : 0,
+    k === 5 ? -0.425 : bike ? -0.26 : k === 2 ? -0.77 : 0,
   );
   const mud = { value: 0 };
   paint.material.onBeforeCompile = (shader) => {
@@ -545,8 +497,8 @@ bool coated=distance(diffuseColor.rgb,basePaint)<.007;
     );
     l.position.set(
       i * 0.8,
-      k === 1 ? 1.052 : small ? 0.85 : h + 0.38,
-      k === 1 ? 1.015 : small ? 0.83 : L + 0.7,
+      k === 1 ? 1.052 : k === 5 ? 0.955 : small ? 0.733 : h + 0.38,
+      k === 1 ? 1.015 : k === 5 ? 1.01 : small ? 1.11 : L + 0.7,
     );
     body.add(l);
   }

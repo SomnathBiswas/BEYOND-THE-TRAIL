@@ -17,7 +17,7 @@ for (let [i, v] of vehicles.entries()) {
     spare: true,
   });
   body.name = "Body";
-  if (i === 1)
+  if (rider.parent)
     rider.traverse((mesh) => {
       if (mesh.isMesh) mesh.geometry = mergeVertices(mesh.geometry);
     });
@@ -25,7 +25,9 @@ for (let [i, v] of vehicles.entries()) {
   wheels.forEach((w, j) => {
     w.name = "Wheel" + j;
     w.children[0].geometry =
-      i === 1 && j === 1 ? mergeVertices(w.children[0].geometry) : tire;
+      wheels.length === 2 && j === 1
+        ? mergeVertices(w.children[0].geometry)
+        : tire;
     w.children[0].material = wheels[0].children[0].material;
   });
   body.children[0].geometry = mergeVertices(body.children[0].geometry);
