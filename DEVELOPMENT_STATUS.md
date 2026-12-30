@@ -6,7 +6,7 @@ Playable MVP. The larger simulation specification remains partially implemented.
 
 - Live title screen, vehicle preview, journey setup, pause, guide, settings and achievements.
 - Six connected regions using seeded noise, blended ground colors, recurring winding roads and side tracks, instanced vegetation, rocks, lodges and lookouts. Absolute coordinates with local rendering and physics origins.
-- Seven vehicles with speed, acceleration, mass, grip and steering differences. Riders, tire rotation, chassis lean, body colors, luggage and spare tires where supported.
+- Eight vehicles with speed, acceleration, mass, grip and steering differences. Riders, tire rotation, chassis lean, body colors, luggage and spare tires where supported.
 - 60 Hz arcade controller with sampled terrain, airborne motion and Rapier planar obstacle collisions. Recovery returns to a nearby primary road.
 - Nine weather presets, automatic weather, 24-hour lighting, fog, precipitation, headlights, dust, synthesized engine, impact, wind, rain and horn audio.
 - Four views, photo capture, compass, map pins, optional 5 km challenge, XP, credits, levels, vehicle unlocks, ten achievement conditions, local saves and independent sandbox.

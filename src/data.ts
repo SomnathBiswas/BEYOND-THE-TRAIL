@@ -25,17 +25,18 @@ export const vehicles = [
   "Buggy",
   "Adventure Bike",
   "Monster Truck",
+  "Trail Crawler",
 ].map((name, i) => ({
   name,
-  level: [1, 1, 2, 3, 5, 7, 10][i],
-  speed: [27, 36, 29, 31, 42, 38, 30][i],
-  accel: [8, 12, 10, 7, 13, 10, 9][i],
-  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6][i],
-  grip: [9, 6, 7, 8, 6, 7, 8][i],
-  clearance: [34, 30, 25, 28, 24, 32, 70][i],
-  traction: [95, 78, 81, 85, 83, 76, 99][i],
-  mass: [1600, 140, 380, 2200, 800, 220, 4000][i],
-  spring: [19, 26, 22, 16, 21, 24, 14][i],
+  level: [1, 1, 2, 3, 5, 7, 10, 12][i],
+  speed: [27, 36, 29, 31, 42, 38, 30, 24][i],
+  accel: [8, 12, 10, 7, 13, 10, 9, 9][i],
+  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6, 2.1][i],
+  grip: [9, 6, 7, 8, 6, 7, 8, 11][i],
+  clearance: [34, 30, 25, 28, 24, 32, 70, 52][i],
+  traction: [95, 78, 81, 85, 83, 76, 99, 100][i],
+  mass: [1600, 140, 380, 2200, 800, 220, 4000, 3100][i],
+  spring: [19, 26, 22, 16, 21, 24, 14, 18][i],
 }));
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const mod = (v: number, n: number) => ((v % n) + n) % n;

@@ -1,3 +1,4 @@
+import { trackBelts } from "./belts.ts";
 import { buildHelmet } from "./helmet.ts";
 import { buildRide, windscreen } from "./motocross.ts";
 import { graphics } from "./livery.ts";
@@ -42,10 +43,11 @@ export function car(p: Save) {
     bug = k === 4,
     pick = k === 3,
     big = k === 6,
+    tracked = k === 7,
     c = p.color;
-  let r = big ? 0.81 : bike ? 0.39 : small ? 0.34 : 0.49,
-    L = small ? 0.78 : pick ? 1.65 : 1.32,
-    W = bike ? 0 : small ? 0.58 : big ? 1.28 : 0.99;
+  let r = tracked ? 0.3 : big ? 0.81 : bike ? 0.39 : small ? 0.34 : 0.49,
+    L = small ? 0.78 : tracked ? 1.94 : pick ? 1.95 : 1.32,
+    W = bike ? 0 : small ? 0.58 : tracked ? 1.02 : big ? 1.28 : 0.99;
   function part(
     geo: T.BufferGeometry,
     color: string | number,
@@ -122,7 +124,7 @@ export function car(p: Save) {
   let wheels: T.Group[] = [];
   function wheel(x: number, y: number, z: number) {
     let g = (target = new T.Group()),
-      w = big ? 0.72 : bike ? 0.19 : 0.41;
+      w = tracked ? 0.41 : big ? 0.91 : bike ? 0.19 : 0.41;
     if (bike) {
       for (const [radius, thickness, color] of [
         [0.31, 0.077, tire],
@@ -201,20 +203,34 @@ export function car(p: Save) {
         }
       }
     } else {
-      cyl(tire, 0, 0, 0, r * 0.966, w);
-      for (let a of [-1, 1]) {
-        cyl(silver, a * w * 0.51, 0, 0, r * 0.59, 0.024);
-        cyl(black, a * w * 0.55, 0, 0, r * 0.47, 0.03);
-        cyl(silver, a * w * 0.6, 0, 0, r * 0.16, 0.035);
-        for (let i = 0; i < 6; i++)
-          cyl(
-            silver,
-            a * w * 0.6,
-            r * 0.34 * Math.cos(i * 1.047),
-            r * 0.34 * Math.sin(i * 1.047),
-            r * 0.052,
-            0.025,
+      cyl(tire, 0, 0, 0, r * 0.92, w * 0.91);
+      for (const side of [-1, 1]) {
+        const x = w * side * 0.47;
+        part(
+          new T.TorusGeometry(r * 0.72, r * 0.205, 8, 28),
+          tire,
+          x * 0.84,
+          0,
+          0,
+        ).rotation.y = Math.PI / 2;
+        part(
+          new T.TorusGeometry(r * 0.48, r * 0.034, 6, 24),
+          tracked ? gold : silver,
+          x,
+          0,
+          0,
+        ).rotation.y = Math.PI / 2;
+        for (let j = 0; j < 7; j++) {
+          const angle = (j * Math.PI * 2) / 7;
+          tube(
+            0x68737b,
+            [x, 0, 0],
+            [x, r * 0.47 * Math.cos(angle), r * 0.47 * Math.sin(angle)],
+            r * 0.047,
           );
+        }
+        cyl(silver, x, 0, 0, r * 0.16, 0.068);
+        cyl(black, x * 1.14, 0, 0, r * 0.09, 0.041);
       }
     }
     if (k === 2) {
@@ -249,28 +265,34 @@ export function car(p: Save) {
             a,
           );
         }
-    } else
-      for (let i = 0; i < 24; i++) {
-        let a = (i * Math.PI) / 12;
-        box(
-          0x292933,
-          0,
-          r * 0.965 * Math.cos(a),
-          r * 0.965 * Math.sin(a),
-          w * 1.06,
-          r * 0.09,
-          r * 0.17,
-          a,
-        );
-      }
+    } else if (!tracked) {
+      const n = big ? 17 : 23;
+      for (let i = 0; i < n; i++)
+        for (const side of [-1, 1]) {
+          const a = (i * Math.PI * 2) / n;
+          const lug = box(
+            0x2c3038,
+            side * w * 0.23,
+            r * 0.95 * Math.cos(a),
+            r * 0.95 * Math.sin(a),
+            w * 0.592,
+            r * 0.095,
+            r * (big ? 0.144 : 0.12),
+            a,
+          );
+          lug.rotateY(side * 0.46);
+        }
+    }
     batch(g);
     g.position.set(x, y, z);
     target = body;
     return g;
   }
-  for (let z of [-L, L])
-    for (let x of bike ? [0] : [-W, W]) wheels.push(wheel(x, r, z));
-  let h = r + (big ? 0.41 : 0.05);
+  const axles = pick ? [-L, L, 0.84] : [-L, L];
+  for (let z of axles)
+    for (let x of bike ? [0] : [-W, W])
+      wheels.push(wheel(x, tracked ? 0.84 : r, z));
+  let h = r + (big ? 0.86 : 0.05);
   // Open double wishbones and angled dampers on the exposed axles.
   if (bug || big || k === 2) {
     for (const side of [-1, 1])
@@ -292,136 +314,420 @@ export function car(p: Save) {
         );
       }
   }
-  if (bug) {
-    box(black, 0, 0.45, 0, 1.38, 0.23, 2.76, 0, 0.09);
-    box(c, 0, 0.81, -1.16, 1.28, 0.29, 1.23, -0.23, 0.12);
-    box(black, 0, 0.97, -1.16, 0.45, 0.045, 1.13, -0.23);
-    box(black, 0, 1.82, 0, 1.55, 0.095, 1.17, 0, 0.04);
-    box(silver, 0, 0.79, 1.24, 1.06, 0.61, 0.71, 0, 0.1);
-    for (let j = 0; j < 5; j++)
-      box(black, 0, 0.68 + j * 0.078, 1.6, 0.88, 0.045, 0.07);
-    for (const side of [-1, 1]) {
-      const x = 0.73 * side;
-      box(c, x, 0.73, 0, 0.14, 0.48, 1.84, -0.08, 0.055);
-      if (!p.livery) box(cream, x * 1.1, 0.77, 0, 0.019, 0.074, 1.57, -0.08);
-      tube(black, [x, 0.54, -1.67], [x, 1.8, -0.51], 0.058);
-      tube(black, [x, 1.8, 0.48], [x, 0.57, 1.8], 0.061);
-      tube(c, [x, 1.8, 0.48], [x, 0.52, 0.59], 0.067);
-      tube(black, [x, 1.8, 0.48], [-x, 0.65, 0.6], 0.043);
-      tube(black, [x, 1.8, -0.51], [x, 1.8, 0.48], 0.054);
-      tube(black, [x, 0.98, 0.59], [x, 0.56, -0.8], 0.041);
-      box(black, side * 0.36, 1.04, 0.29, 0.56, 0.94, 0.24, -0.18, 0.1);
-      box(c, side * 0.36, 1.36, 0.22, 0.39, 0.09, 0.24, -0.18);
-      box(black, side * 0.36, 0.69, -0.08, 0.54, 0.18, 0.63, 0, 0.07);
-      cyl(silver, side * 0.43, 0.54, 1.74, 0.124, 0.46, true);
-      cyl(tire, side * 0.43, 0.54, 1.98, 0.089, 0.025, true);
-      cyl(cream, side * 0.47, 0.74, -1.78, 0.116, 0.14, true);
-      for (const x of [0.16, 0.46]) {
-        cyl(black, side * x, 1.97, -0.47, 0.135, 0.17, true);
-        cyl(cream, side * x, 1.97, -0.56, 0.105, 0.02, true);
+  function seat(x: number, y: number, z: number) {
+    box(black, x, y, z, 0.57, 0.17, 0.59, 0, 0.07);
+    box(black, x, y + 0.36, z + 0.25, 0.58, 0.75, 0.17, 0.14, 0.08);
+    box(black, x, y + 0.81, z + 0.31, 0.39, 0.25, 0.18, 0.13, 0.06);
+    for (let a of [-1, 1])
+      box(0x48515a, x + a * 0.185, y + 0.4, z + 0.14, 0.068, 0.57, 0.065, 0.14);
+  }
+  function led(y: number, z: number, width: number) {
+    box(black, 0, y, z, width, 0.145, 0.14, 0, 0.03);
+    for (let i = -5; i <= 5; i++)
+      box(cream, (i * width) / 12, y, z - 0.074, width / 15, 0.069, 0.02);
+  }
+  function windowPane(
+    y: number,
+    z: number,
+    w: number,
+    height: number,
+    angle: number,
+  ) {
+    let pane = new T.Mesh(
+      new T.BoxGeometry(w, height, 0.024),
+      new T.MeshStandardMaterial({
+        color: 0x77a4b3,
+        transparent: true,
+        opacity: 0.38,
+        roughness: 0.14,
+        depthWrite: false,
+      }),
+    );
+    pane.rotation.x = angle;
+    pane.position.set(0, y, z);
+    root.add(pane);
+  }
+  const tracks = tracked ? trackBelts(root) : null;
+  if (tracked) {
+    box(black, 0, 0.65, 0, 1.58, 0.28, 3.6, 0, 0.1);
+    for (const a of [-1, 1]) {
+      const x = 0.72 * a;
+      seat(a * 0.34, 0.86, 0.63);
+      for (const z of [-1.4, -0.84, -0.28, 0.28, 0.84, 1.4]) {
+        cyl(tire, a * 1.02, 0.26, z, 0.177, 0.36);
+        cyl(silver, a * 1.205, 0.26, z, 0.145, 0.035);
+        cyl(black, a * 1.23, 0.26, z, 0.112, 0.02);
+        for (let j = 0; j < 3; j++)
+          box(silver, a * 1.244, 0.26, z, 0.02, 0.25, 0.024, (j * Math.PI) / 3);
+        tube(black, [a * 1.18, 0.26, z], [a * 1.18, 0.7, z + 0.21], 0.042);
       }
-      for (const end of [-1, 1])
-        tube(black, [x, 0.55, end * 1.34], [x, 0.92, end * 1.99], 0.049);
+      for (let z of [-1.2, 0, 1.2]) cyl(black, a * 1.02, 1, z, 0.134, 0.37);
+      for (let y of [0.66, 0.89])
+        tube(c, [a * 1.24, y, -1.6], [a * 1.24, y, 1.6], 0.03);
+      for (let j = -4; j <= 4; j++) {
+        tube(
+          c,
+          [a * 1.24, 0.66, j * 0.36],
+          [a * 1.24, 0.89, j * 0.36 + 0.18],
+          0.023,
+        );
+        if (j % 2 === 0)
+          tube(c, [a * 1.24, 0.76, j * 0.36], [0, 0.76, j * 0.36], 0.035);
+      }
+      const rails: Point[] = [
+        [x, 0.7, 1.55],
+        [x, 1.29, 1.99],
+        [x, 1.92, 1.42],
+        [x, 1.92, 0.1],
+        [x, 1.15, -2.22],
+        [x, 0.74, -1.72],
+        [x, 0.7, 1.55],
+      ];
+      rails.slice(1).forEach((v, i) => {
+        tube(c, rails[i], v, 0.043);
+        tube(c, v, [0, v[1], v[2]], 0.038);
+      });
+      tube(c, [x, 1.29, 1.99], [x, 1.15, -2.22], 0.033);
+      tube(c, [x, 1.92, 0.1], [x, 0.7, 0.1], 0.039);
+      box(black, a * 0.35, 1, -1, 0.55, 0.46, 1.19, 0, 0.08);
+      box(silver, a * 0.35, 1.29, -1.13, 0.39, 0.18, 0.55, 0, 0.05);
+      box(tire, a * 0.35, 1.29, -1.41, 0.31, 0.11, 0.02);
+      for (let j = 0; j < 4; j++)
+        tube(
+          0x696466,
+          [a * 0.48, 1, -1.24 + j * 0.18],
+          [a * 0.67, 1.28, -1 + j * 0.18],
+          0.047,
+        );
     }
-    for (const end of [-1, 1])
-      tube(black, [-0.83, 0.92, end * 1.99], [0.83, 0.92, end * 1.99], 0.06);
+    led(2, 1.41, 0.84);
+  } else if (bug) {
+    box(black, 0, 0.52, 0, 1.32, 0.18, 2.86, 0, 0.08);
+    box(c, 0, 0.79, -1.27, 0.79, 0.42, 1.39, -0.2, 0.11);
+    box(black, 0, 0.77, -1.96, 0.53, 0.29, 0.06, -0.2, 0.05);
+    for (let i = -3; i <= 3; i++)
+      box(0x51575b, i * 0.059, 0.76, -2, 0.022, 0.22, 0.02, -0.2);
+    box(silver, 0, 0.82, 1.26, 1, 0.62, 0.75, 0, 0.09);
+    for (let j = 0; j < 6; j++)
+      box(black, 0, 0.64 + j * 0.069, 1.65, 0.86, 0.043, 0.07);
+    windowPane(1.44, -0.67, 1.3, 0.94, 0.73);
+    led(1.87, -0.36, 1.19);
+    for (const a of [-1, 1]) {
+      const x = a * 0.68;
+      seat(a * 0.33, 0.65, 0.02);
+      const rail: Point[] = [
+        [a * 0.36, 0.85, -1.89],
+        [x, 1.09, -0.98],
+        [x, 1.79, -0.36],
+        [x, 1.81, 0.61],
+        [x, 0.69, 1.74],
+        [x, 0.55, -0.89],
+        [a * 0.36, 0.85, -1.89],
+      ];
+      rail.slice(1).forEach((v, i) => {
+        tube(c, rail[i], v, 0.052);
+        tube(black, v, [0, v[1], v[2]], 0.04);
+      });
+      tube(c, [x, 1.81, 0.61], [x, 0.55, 0.38], 0.043);
+      tube(c, [x, 1.3, 1.12], [x, 0.61, -0.74], 0.043);
+      tube(black, [x, 1.81, 0.61], [-x, 0.6, 0.68], 0.032);
+      box(c, x, 0.69, 0.01, 0.09, 0.27, 1.53, -0.09, 0.04);
+      cyl(black, a * 0.48, 0.86, -1.76, 0.143, 0.24, true);
+      cyl(cream, a * 0.48, 0.86, -1.89, 0.103, 0.026, true);
+      cyl(silver, a * 0.39, 0.59, 1.73, 0.091, 0.42, true);
+      cyl(tire, a * 0.39, 0.59, 1.95, 0.067, 0.03, true);
+    }
     if (p.spare) {
-      const spare = wheel(0, 1.23, 1.31);
-      spare.rotation.set(0, 0, Math.PI / 2);
+      const spare = wheel(0, 1.42, 1.3);
+      spare.rotation.z = Math.PI / 2;
       root.add(spare);
     }
   } else if (!small) {
-    box(black, 0, h, 0, 1.62, 0.32, 2 * L + 0.8);
-    box(c, 0, h + 0.38, 0, 1.97, 0.68, 2 * L + 1.26, 0, 0.13);
-    const cab = pick || big ? -0.39 : 0.41,
-      len = pick || big ? 1.87 : 2.92;
-    box(glass, 0, h + 1.08, cab, 1.79, 0.84, len, 0, 0.16);
-    box(black, 0, h + 1.52, cab, 1.98, 0.16, len + 0.08, 0, 0.07);
-    if (pick || big) {
-      const bed = L + 0.63 - 0.56;
-      box(black, 0, h + 0.72, 0.56 + bed / 2, 1.84, 0.07, bed);
-      for (let i = -4; i <= 4; i++)
-        box(0x41464a, i * 0.18, h + 0.77, 0.56 + bed / 2, 0.06, 0.05, bed);
-      box(c, 0, h + 0.86, L + 0.56, 1.89, 0.37, 0.14);
-      box(black, 0, h + 0.89, L + 0.64, 0.41, 0.08, 0.04);
-      for (const side of [-1, 1]) {
-        box(c, 0.91 * side, h + 0.86, 0.56 + bed / 2, 0.15, 0.38, bed);
-        box(black, 0.91 * side, h + 1.07, 0.56 + bed / 2, 0.17, 0.065, bed);
-        tube(
-          silver,
-          [0.76 * side, h + 1.44, 0.6],
-          [0.76 * side, h + 1.04, 1.3],
-          0.053,
-        );
-        box(cream, 0.986 * side, h + 0.47, 0, 0.025, 0.105, 2 * L + 1.02);
-        if (big) {
-          tube(
-            silver,
-            [side * 0.96, h + 0.62, 0.78],
-            [side * 0.96, h + 1.97, 0.78],
-            0.102,
-          );
-          for (let j = 0; j < 3; j++)
-            cyl(
-              silver,
-              side * (0.19 + 0.26 * j),
-              h + 1.71,
-              -1.23,
-              0.118,
-              0.21,
-              true,
-            );
-        }
-      }
-    }
-    for (let a of [-1, 1]) {
-      for (let b of [-1, 1]) {
-        box(black, a * W, h + 0.47, b * L, 0.46, 0.22, 1.33, 0, 0.1);
+    const jeep = k === 0,
+      front = -L - 0.61,
+      rear = L + 0.61,
+      base = h + 0.04,
+      top = base + 0.71,
+      roof = top + 0.78;
+    const start = pick ? -0.92 : big ? -0.75 : -0.64,
+      end = pick ? 0.99 : big ? 0.36 : 1.57;
+    box(black, 0, base, 0, 1.39, 0.24, 2 * L + 0.85);
+    box(c, 0, base + 0.36, 0, 1.65, 0.72, rear * 2, 0, 0.084);
+    box(c, 0, top, (front + start) / 2, 1.73, 0.14, start - front, 0, 0.058);
+    box(black, 0, base + 0.09, front - 0.09, 2.04, 0.22, 0.22, 0, 0.049);
+    box(black, 0, base + 0.04, rear + 0.08, 2, 0.17, 0.22, 0, 0.05);
+    box(tire, 0, base + 0.424, front - 0.02, 1.12, 0.405, 0.076, 0, 0.035);
+    if (jeep) {
+      for (let j = -3; j <= 3; j++)
         box(
           c,
-          a * 0.86,
-          h + 1.1,
-          cab + b * (len / 2 - 0.08),
-          0.135,
-          0.87,
-          0.15,
+          j * 0.153,
+          base + 0.43,
+          front - 0.073,
+          0.069,
+          0.4,
+          0.05,
+          0,
+          0.02,
         );
-        box(black, 0, h - 0.04, b * (L + 0.68), 2.16, 0.23, 0.24, 0, 0.07);
-        box(silver, a * 0.7, h - 0.04, b * (L + 0.82), 0.25, 0.14, 0.08);
-      }
-      box(black, a * 0.9, h + 1.1, cab, 0.09, 0.85, 0.105);
-      box(
+      box(silver, 0, base + 0.145, front - 0.218, 0.49, 0.115, 0.099);
+      windowPane(top + 0.39, start + 0.14, 1.66, 0.83, 0.345);
+      tube(
         black,
-        a * 1.08,
-        h + 1.03,
-        cab - len * 0.38,
-        0.29,
-        0.21,
-        0.19,
+        [-0.86, roof, start + 0.28],
+        [0.86, roof, start + 0.28],
+        0.052,
+      );
+      tube(black, [-0.86, roof, 0.55], [0.86, roof, 0.55], 0.054);
+      tube(black, [-0.86, roof, 1.46], [0.86, roof, 1.46], 0.054);
+      tube(black, [-0.93, top, -0.92], [-0.93, roof + 0.04, -0.46], 0.068);
+      box(black, -0.93, roof + 0.05, -0.51, 0.17, 0.118, 0.25, 0.32, 0.032);
+      box(black, 0, top, -0.49, 1.58, 0.24, 0.31, 0, 0.048);
+      box(tire, 0, top, 0.82, 1.62, 0.04, 1.81);
+    } else {
+      box(
+        glass,
+        0,
+        top + 0.36,
+        (start + end) / 2 + 0.12,
+        1.78,
+        0.76,
+        end - start - 0.24,
+        0,
+        0.083,
+      );
+      box(glass, 0, top + 0.37, start + 0.13, 1.68, 0.76, 0.08, 0.32);
+      box(
+        c,
+        0,
+        roof,
+        (start + end) / 2 + 0.115,
+        1.87,
+        0.132,
+        end - start - 0.15,
+        0,
+        0.064,
+      );
+      box(
+        c,
+        0,
+        top + 0.078,
+        (front + start) / 2,
+        0.89,
+        0.105,
+        start - front - 0.23,
         0,
         0.05,
       );
-      box(silver, a, a * 0 + h + 0.61, cab, 0.06, 0.06, 0.25);
-      box(black, a * 1.01, h - 0.14, 0, 0.25, 0.1, 1.45);
-      box(0xff2411, a * 0.8, h + 0.42, L + 0.64, 0.25, 0.31, 0.08);
-      box(0xffad31, a * 0.8, h + 0.53, L + 0.69, 0.21, 0.06, 0.04);
-      cyl(0xfff1ba, a * 0.72, h + 0.4, -L - 0.64, 0.175, 0.08, true);
+      for (let j = -1; j <= 1; j++)
+        box(
+          silver,
+          0,
+          base + 0.42 + j * 0.107,
+          front - 0.067,
+          1.1,
+          0.029,
+          0.037,
+        );
+      for (let j = -2; j <= 2; j++)
+        box(black, j * 0.2, base + 0.425, front - 0.08, 0.024, 0.4, 0.023);
+      const length = rear - end;
+      box(tire, 0, top, (rear + end) / 2, 1.74, 0.042, length);
+      for (let j = -4; j <= 4; j++)
+        box(
+          0x394149,
+          j * 0.165,
+          top + 0.024,
+          (rear + end) / 2,
+          0.047,
+          0.027,
+          length,
+        );
+      box(c, 0, top + 0.103, rear - 0.06, 1.86, 0.25, 0.128);
+      box(black, 0, top + 0.13, rear + 0.01, 0.32, 0.064, 0.024);
+      tube(silver, [-0.78, roof, end + 0.13], [0.78, roof, end + 0.13], 0.045);
+      if (pick) led(roof + 0.02, start + 0.17, 1.78);
+      else
+        for (let i of [-0.54, -0.18, 0.18, 0.54]) {
+          cyl(black, i, roof + 0.113, end + 0.12, 0.135, 0.148, true);
+          cyl(cream, i, roof + 0.113, end + 0.033, 0.099, 0.027, true);
+        }
+      if (p.rack) {
+        box(
+          black,
+          0,
+          roof + 0.102,
+          (start + end) / 2 + 0.13,
+          1.61,
+          0.085,
+          0.82,
+        );
+        box(
+          0x856648,
+          0,
+          roof + 0.23,
+          (start + end) / 2 + 0.13,
+          1.22,
+          0.2,
+          0.71,
+          0,
+          0.068,
+        );
+        for (let a of [-1, 1])
+          box(
+            black,
+            a * 0.43,
+            roof + 0.23,
+            (start + end) / 2 + 0.13,
+            0.068,
+            0.22,
+            0.73,
+          );
+      }
     }
-    for (let i = -3; i <= 3; i++)
-      box(black, i * 0.15, h + 0.38, -L - 0.637, 0.077, 0.35, 0.05);
-    box(0xffd376, 0, h + 0.15, L + 0.65, 0.51, 0.16, 0.055);
-    if (p.rack) {
-      for (let a of [-1, 1])
-        box(black, a * 0.78, h + 1.7, cab, 0.075, 0.16, len * 0.88);
-      for (let i = -2; i <= 2; i++)
-        box(black, 0, h + 1.66, cab + i * len * 0.2, 1.72, 0.07, 0.08);
-      box(0x796043, 0, h + 1.87, cab, 0.99, 0.36, 1.22, 0, 0.09);
-      for (let i of [-1, 1])
-        box(black, i * 0.32, h + 1.88, cab, 0.07, 0.38, 1.24);
+    for (const a of [-1, 1]) {
+      const x = a * 0.86;
+      box(c, x, base + 0.42, 0, 0.16, 0.62, 2 * rear - 0.12, 0, 0.052);
+      tube(c, [x, top, start], [x, roof, start + (jeep ? 0.28 : 0.24)], 0.066);
+      box(
+        black,
+        a * 1.037,
+        top + 0.23,
+        start + 0.18,
+        0.26,
+        0.196,
+        0.133,
+        0,
+        0.04,
+      );
+      tube(
+        black,
+        [x, top + 0.12, start + 0.18],
+        [a * 1.045, top + 0.2, start + 0.18],
+        0.032,
+      );
+      if (jeep) {
+        seat(a * 0.39, top + 0.025, 0.038);
+        seat(a * 0.39, top + 0.038, 1.017);
+        tube(black, [x, top, 0.55], [x, roof, 0.55], 0.059);
+        tube(black, [x, roof, start + 0.28], [x, roof, 1.46], 0.054);
+        tube(black, [x, roof, 1.46], [x, top, 1.69], 0.056);
+        if (p.rack)
+          tube(
+            black,
+            [a * 0.21, roof, start + 0.28],
+            [a * 0.21, roof, 0.55],
+            0.035,
+          );
+        for (let y of [0.22, 0.55])
+          box(black, a * 0.954, base + y, start + 0.05, 0.04, 0.069, 0.134);
+      } else {
+        box(c, x, top + 0.38, end - 0.065, 0.149, 0.8, 0.147);
+        box(c, x, top + 0.105, (end + rear) / 2, 0.161, 0.25, rear - end);
+        box(black, x, top + 0.23, (end + rear) / 2, 0.173, 0.037, rear - end);
+        tube(
+          silver,
+          [a * 0.78, top + 0.23, end + 0.13],
+          [a * 0.78, roof, end + 0.13],
+          0.046,
+        );
+        tube(
+          silver,
+          [a * 0.78, roof, end + 0.13],
+          [a * 0.78, top + 0.23, rear - 0.23],
+          0.046,
+        );
+        if (pick) {
+          box(c, x, top + 0.39, 0.05, 0.153, 0.76, 0.101);
+          box(black, a * 0.95, base + 0.544, 0, 0.038, 0.049, 2 * rear - 0.14);
+          box(black, a * 0.958, base + 0.62, -0.09, 0.038, 0.045, 0.182);
+        }
+      }
+      for (let z of [start, pick ? 0.05 : end, pick ? end : 0.55])
+        if (z < 1.1) box(black, a * 0.943, base + 0.397, z, 0.012, 0.61, 0.013);
+      box(
+        black,
+        a * 0.96,
+        base + 0.606,
+        jeep ? 0.39 : end - 0.19,
+        0.048,
+        0.055,
+        0.202,
+      );
+      if (!big)
+        tube(
+          silver,
+          [a * 1.017, base - 0.021, start],
+          [a * 1.017, base - 0.021, 0.64],
+          0.055,
+        );
+      if (big) {
+        box(black, a * 0.719, base + 0.45, front - 0.036, 0.32, 0.342, 0.096);
+        box(cream, a * 0.719, base + 0.492, front - 0.089, 0.268, 0.177, 0.033);
+      } else {
+        cyl(black, a * 0.715, base + 0.446, front - 0.052, 0.167, 0.114, true);
+        cyl(cream, a * 0.715, base + 0.446, front - 0.12, 0.129, 0.028, true);
+      }
+      box(gold, a * 0.72, base + 0.282, front - 0.104, 0.216, 0.055, 0.034);
+      box(
+        0x990e18,
+        a * 0.8,
+        base + 0.375,
+        rear + 0.023,
+        0.246,
+        0.29,
+        0.088,
+        0,
+        0.032,
+      );
+      for (const z of axles) {
+        const arch = big ? 0.81 : 0.54,
+          y = big ? base + 0.34 : 1.13;
+        box(black, a * 0.989, y, z, 0.43, 0.116, arch * 1.51, 0, 0.04);
+        for (const sign of [-1, 1]) {
+          if (pick && ((z === 0.84 && sign === 1) || (z === L && sign === -1)))
+            continue;
+          box(
+            black,
+            a * 0.989,
+            y - 0.147,
+            z + sign * arch * 0.94,
+            0.42,
+            0.115,
+            0.437,
+            sign * 0.81,
+            0.037,
+          );
+        }
+        if (big) {
+          tube(black, [0, r, z], [a * W, r, z], 0.084);
+          tube(silver, [a * 0.61, base, 0], [a * 0.86, r, z], 0.044);
+          tube(black, [a * 0.68, base, z], [a * 0.57, r, 0], 0.048);
+          for (let j = 0; j < 8; j++)
+            part(
+              new T.TorusGeometry(0.093, 0.018, 5, 12),
+              gold,
+              a * 0.77,
+              r + j * 0.069,
+              z,
+            ).rotation.x = Math.PI / 2;
+        }
+      }
     }
+    if (pick)
+      for (const a of [-1, 1])
+        box(black, a * 0.989, 1.13, 1.4, 0.43, 0.116, 0.44);
     if (p.spare && !pick) {
-      let spare = wheel(0, h + 0.81, L + 0.88);
-      spare.rotation.y = Math.PI / 2;
+      let spare = wheel(
+        0,
+        jeep ? top + 0.095 : top + 0.32,
+        jeep ? rear + 0.19 : 1.15,
+      );
+      if (jeep) spare.rotation.y = Math.PI / 2;
+      else {
+        spare.rotation.z = Math.PI / 2;
+        spare.scale.setScalar(0.65);
+      }
       root.add(spare);
     }
   } else {
@@ -496,11 +802,31 @@ bool coated=distance(diffuseColor.rgb,basePaint)<.007;
       brake,
     );
     l.position.set(
-      i * 0.8,
-      k === 1 ? 1.052 : k === 5 ? 0.955 : small ? 0.733 : h + 0.38,
-      k === 1 ? 1.015 : k === 5 ? 1.01 : small ? 1.11 : L + 0.7,
+      i * (bug ? 0.38 : tracked ? 0.6 : 0.8),
+      k === 1
+        ? 1.052
+        : k === 5
+          ? 0.955
+          : small
+            ? 0.733
+            : tracked
+              ? 1.29
+              : bug
+                ? 0.981
+                : h + 0.42,
+      k === 1
+        ? 1.015
+        : k === 5
+          ? 1.01
+          : small
+            ? 1.11
+            : tracked
+              ? 2
+              : bug
+                ? 1.679
+                : L + 0.69,
     );
     body.add(l);
   }
-  return { decal, mud, root, body, rider, wheels, r, L, W, brake };
+  return { tracks, decal, mud, root, body, rider, wheels, r, L, W, brake };
 }

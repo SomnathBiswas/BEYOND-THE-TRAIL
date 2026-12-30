@@ -15,9 +15,9 @@ export class Drive {
   slip = 0;
   spin = 0;
   tipped = false;
-  loads = new Float32Array(4);
-  travel = new Float32Array(4);
-  rebound = new Float32Array(4);
+  loads = new Float32Array(6);
+  travel = new Float32Array(6);
+  rebound = new Float32Array(6);
   speed = 0;
   y = 0;
   vy = 0;
@@ -104,7 +104,14 @@ export class Drive {
       return 0;
     }
     const bike = p.car === 1 || p.car === 5;
-    const halfLength = bike || p.car === 2 ? 0.78 : p.car === 3 ? 1.65 : 1.32;
+    const halfLength =
+      bike || p.car === 2
+        ? 0.78
+        : p.car === 3
+          ? 1.95
+          : p.car === 7
+            ? 1.4
+            : 1.32;
     const halfWidth = bike ? 0 : p.car === 2 ? 0.58 : p.car === 6 ? 1.28 : 0.99;
     const wet = rain ? clamp(p.intensity) : 0;
     const patch = t.surface(x, z);
@@ -157,10 +164,11 @@ export class Drive {
     const bank = (sample(0, 1) - sample(0, -1)) * 0.5;
     let contacts = 0;
     this.loads.fill(0);
-    const wheels = bike ? 2 : 4;
+    const wheels = bike ? 2 : p.car === 3 ? 6 : 4;
     const limit = v.clearance * 0.006;
     for (let i = 0; i < wheels; i++) {
-      const forward = i < wheels / 2 ? halfLength : -halfLength;
+      const forward =
+        i >= 4 ? -0.84 : i < (bike ? 1 : 2) ? halfLength : -halfLength;
       const side = i % 2 ? halfWidth : -halfWidth;
       const gap =
         sample(forward, side) -
@@ -188,9 +196,16 @@ export class Drive {
     const allDrive = this.fourWheel && !bike;
     // Open axles are limited by the lighter wheel. Locked axles share torque.
     const [fl, fr, rl, rr] = this.loads;
-    const rearLoad = bike ? fr : Math.min(rl, rr);
+    const rearLoad = bike
+      ? fr
+      : wheels === 6
+        ? (Math.min(rl, rr) + Math.min(this.loads[4], this.loads[5])) / 2
+        : Math.min(rl, rr);
     const openLoad = allDrive ? (Math.min(fl, fr) + rearLoad) / 2 : rearLoad;
-    const load = allDrive && this.locked ? (fl + fr + rl + rr) / 4 : openLoad;
+    const load =
+      allDrive && this.locked
+        ? this.loads.reduce((a, b) => a + b, 0) / wheels
+        : openLoad;
     const traction =
       surface * (off ? v.traction / 100 : 1) * (allDrive ? 1.25 : 1);
     const power = clamp(traction * load);

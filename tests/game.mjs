@@ -17,11 +17,17 @@ test("all vehicle exports load with articulated wheels", async () => {
     );
     assert.ok(model.scene.getObjectByName("Wheel1"));
     assert.ok(model.scene.getObjectByName("Body"));
+    if (v.name === "Pickup Truck")
+      assert.ok(model.scene.getObjectByName("Wheel5"));
+    if (v.name === "Trail Crawler")
+      assert.ok(model.scene.getObjectByName("Tracks")?.count > 100);
     if (["Dirt Bike", "Adventure Bike", "ATV"].includes(v.name)) {
       assert.ok(model.scene.getObjectByName("Rider")?.children[0].isMesh);
       assert.equal(model.scene.getObjectByName("Helmet")?.parent.name, "Rider");
       if (v.name === "Adventure Bike") {
-        assert.ok(model.scene.getObjectByName("Windscreen")?.material.transparent);
+        assert.ok(
+          model.scene.getObjectByName("Windscreen")?.material.transparent,
+        );
       }
       if (v.name === "ATV") {
         assert.ok(model.scene.getObjectByName("Wheel2"));
@@ -51,7 +57,7 @@ test("seed repeatability, chunk edges and all six spawn biomes", () => {
 test("all classes accelerate, brake and reverse", () => {
   let t = new Land(42),
     d = new Drive();
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < vehicles.length; i++) {
     let p = fresh();
     p.car = i;
     d.reset(p, t);
@@ -217,4 +223,17 @@ test("river clock advances at one fifth speed and pads stay off the bridge", asy
       [],
     );
   assert.ok(count > 0);
+});
+test("crawler belts advance independently and reverse", async () => {
+  const { car } = await import("../src/car.ts");
+  const model = car({ ...fresh(), car: 7 });
+  const belt = model.root.getObjectByName("Tracks");
+  const z = (i) => belt.instanceMatrix.array[i * 16 + 14];
+  const right = belt.count / 2;
+  const start = z(0);
+  model.tracks(0.5, 0.7);
+  assert.ok(z(0) < start && z(right) < start && z(0) !== z(right));
+  model.tracks(-0.5, 0.7);
+  assert.equal(z(0), start);
+  assert.equal(z(right), start);
 });

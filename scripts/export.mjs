@@ -12,7 +12,7 @@ globalThis.FileReader = class {
 for (let [i, v] of vehicles.entries()) {
   let { root, wheels, body, rider } = car({
     car: i,
-    color: "#f36521",
+    color: i === 7 ? "#86c837" : "#f36521",
     rack: true,
     spare: true,
   });

@@ -400,11 +400,12 @@ export class Engine {
     if (d.tipped) pos.y += 1.9 * Math.abs(Math.sin(d.roll / 2));
     for (const [i, w] of m.wheels.entries()) {
       const f = -w.position.z;
-      w.position.y = m.r + d.travel[i];
+      if (!m.tracks) w.position.y = m.r + d.travel[i];
       w.rotation.order = "YXZ";
       if (play) w.rotation.x -= (d.spin * dt) / m.r;
-      w.rotation.y = f > 0 ? -d.steer * 0.43 : 0;
+      w.rotation.y = !m.tracks && f > 0 ? -d.steer * 0.43 : 0;
     }
+    if (play) m.tracks?.(d.spin * dt, d.steer);
     let cam = this.camera,
       width = innerWidth,
       height = innerHeight,
@@ -452,9 +453,11 @@ export class Engine {
           : Math.max(9.8, (13 * height) / width) *
             (p.car === 1 || p.car === 5 || p.car === 2
               ? 0.62
-              : p.car === 4
-                ? 0.84
-                : 1)
+              : p.car === 3 || p.car === 7
+                ? 1.16
+                : p.car === 4
+                  ? 0.84
+                  : 1)
         : mode === 3
           ? 13
           : p.zoom *

@@ -42,4 +42,4 @@ Deploy dist/ as the site root. Netlify configuration is provided. On Vercel choo
 
 ## Structure
 
-The engine owns animation and simulation. React reads it for menus and HUD. Terrain sampling is shared between the mesh, navigation and driving code. Vehicle meshes are generated in src/car.ts with customizable materials. Run npm run models to regenerate the seven standalone GLB exports. See DEVELOPMENT_STATUS.md, TESTING.md and ASSETS.md for scope, measurements and attribution.
+The engine owns animation and simulation. React reads it for menus and HUD. Terrain sampling is shared between the mesh, navigation and driving code. Vehicle meshes are generated in src/car.ts with customizable materials. Run npm run models to regenerate the eight standalone GLB exports. See DEVELOPMENT_STATUS.md, TESTING.md and ASSETS.md for scope, measurements and attribution.

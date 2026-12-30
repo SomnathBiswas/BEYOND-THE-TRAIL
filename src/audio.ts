@@ -82,7 +82,8 @@ export class Sound {
       }
     }
     this.engine!.frequency.setTargetAtTime(
-      [51, 109, 82, 44, 70, 92, 34][p.car] * (1 + s * 0.063 + (s % 9) * 0.093),
+      [51, 109, 82, 44, 70, 92, 34, 39][p.car] *
+        (1 + s * 0.063 + (s % 9) * 0.093),
       t,
       0.08,
     );

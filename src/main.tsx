@@ -436,12 +436,12 @@ function App() {
               )}
               <div className="row">
                 {icon("Previous vehicle", ChevronLeft, () => {
-                  p.car = mod(p.car - 1, 7);
+                  p.car = mod(p.car - 1, vehicles.length);
                   g.change();
                 })}
                 <strong>{v.name}</strong>
                 {icon("Next vehicle", ChevronRight, () => {
-                  p.car = (p.car + 1) % 7;
+                  p.car = (p.car + 1) % vehicles.length;
                   g.change();
                 })}
               </div>
@@ -484,6 +484,7 @@ function App() {
                       "#e8bc32",
                       "#b9d6be",
                       "#257181",
+                      "#86c837",
                       "#b32a35",
                       "#eee9db",
                       "#3f4247",
@@ -501,7 +502,11 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  {[0, 3, 6].includes(p.car) && toggle("rack", "Roof luggage")}
+                  {[0, 3, 6].includes(p.car) &&
+                    toggle(
+                      "rack",
+                      p.car === 0 ? "Overhead bars" : "Roof luggage",
+                    )}
                   {[0, 4, 6].includes(p.car) && toggle("spare", "Spare tire")}
                 </>
               )}
