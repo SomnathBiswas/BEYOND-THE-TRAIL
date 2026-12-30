@@ -1,13 +1,14 @@
+import { vehicles } from "../src/data.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Terrain } from "../src/terrain.ts";
-import { Race, course } from "../src/race.ts";
+import { Race, course, trialCourse } from "../src/race.ts";
 const t = new Terrain(42),
   start = { x: t.road(0), z: 0 };
 function make(mode, difficulty = 1) {
   const race = new Race(
     mode,
-    course(t, 0, mode === 2 ? 1 : 10, 60, () => 0.5),
+    mode === 2 ? trialCourse(t, 0, () => 0).gates : course(t, 0, 10, () => 0.5),
     60,
     difficulty,
     start,
@@ -19,12 +20,12 @@ function make(mode, difficulty = 1) {
 }
 test("all course sizes include a dry road finish and vary by draw", () => {
   for (let region = 0; region < 6; region++)
-    for (const count of [1, 10, 15, 20]) {
-      const gates = course(t, region, count, 180, () => 0.9);
+    for (const count of [10, 15, 20]) {
+      const gates = course(t, region, count, () => 0.9);
       assert.equal(gates.length, count);
       assert.notDeepEqual(
         gates,
-        course(t, region, count, 180, () => 0.2),
+        course(t, region, count, () => 0.2),
       );
       for (const [i, g] of gates.entries()) {
         assert.equal(t.path(g.x, g.z), 0);
@@ -74,8 +75,8 @@ test("timed race resets only the qualifying clock, disqualifies and awards last 
   const race = make(3);
   race.player.left = 1;
   race.tick(t, race.target, false);
-  assert.equal(race.player.left, 1200);
-  assert.equal(race.racers[1].left, 1199);
+  assert.equal(race.player.left, 900);
+  assert.equal(race.racers[1].left, 899);
   for (const r of race.racers.slice(1)) r.left = 1;
   race.tick(t, start, false);
   assert.equal(race.result, "Last racer standing");
@@ -108,4 +109,32 @@ test("8m triggers only advance the active gate and preview ends at finish", () =
     for (const gate of race.gates.slice(1, -1)) race.tick(t, gate, false);
     assert.equal(race.upcoming, undefined);
   }
+});
+test("bot speed and acceleration scale with each vehicle", () => {
+  for (const [d, factor] of [0.65, 0.8, 0.95].entries()) {
+    const race = make(1, d);
+    race.tick(t, start, false);
+    for (const bot of race.racers.slice(1)) {
+      assert.equal(bot.pace, vehicles[bot.car].speed * factor);
+      assert.equal(bot.speed, (vehicles[bot.car].accel * factor) / 60);
+    }
+  }
+});
+test("trial time tracks the road, including bends and dry finish adjustment", () => {
+  const flat = { road: () => 0, riverOffset: () => 100 };
+  for (const draw of [0, 0.5, 1])
+    assert.equal(trialCourse(flat, 0, () => draw).seconds, 60 + 120 * draw);
+  for (let region = 0; region < 6; region++)
+    for (const draw of [0, 0.5, 0.999]) {
+      const {
+        seconds,
+        gates: [g],
+      } = trialCourse(t, region, () => draw);
+      assert.ok(seconds >= 60 && seconds <= 180);
+      assert.notEqual(t.surface(g.x, g.z), "water");
+      let metres = 0;
+      for (let z = -820 * region; z > g.z; z--)
+        metres += Math.hypot(1, t.road(z) - t.road(z - 1));
+      assert.ok(Math.abs(seconds - metres * 0.06) <= 1 / 120 + 1e-8);
+    }
 });

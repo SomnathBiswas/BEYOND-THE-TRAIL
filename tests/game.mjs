@@ -410,18 +410,24 @@ test("tilt is capped on ground and free in flight for bikes and ATV", () => {
       const keys = new Set([sign > 0 ? "controlleft" : "shiftleft"]);
       d.reset(p, land);
       d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
-      for (let i = 0; i < 60; i++) d.step(p, land, keys);
-      assert.ok(sign * d.pitch > 0.78 && sign * d.pitch <= Math.PI / 4);
-      d.step(p, land, new Set(["w"]));
-      assert.equal(d.pitch, 0);
-      assert.equal(d.stuntLift, 0);
+      for (const air of [false, true]) {
+        d.y = air ? 100 : 0;
+        for (let i = 1; i <= 60; i++) {
+          d.step(p, land, keys);
+          assert.ok(Math.abs(sign * d.pitch - ((Math.PI / 4) * i) / 60) < 1e-8);
+        }
+        for (let i = 1; i <= 48; i++) {
+          d.step(p, land, new Set(["w"]));
+          assert.ok(
+            Math.abs(sign * d.pitch - (Math.PI / 4) * (1 - i / 48)) < 1e-8,
+          );
+        }
+        assert.equal(d.stuntLift, 0);
+      }
       d.y = 100;
+      d.vy = 0;
       for (let i = 0; i < 120; i++) d.step(p, land, keys);
-      assert.ok(
-        car === 6 ? sign * d.pitch <= Math.PI / 4 : sign * d.pitch > Math.PI,
-      );
-      d.step(p, land, new Set(["s"]));
-      assert.equal(d.pitch, 0);
+      assert.equal(sign * d.pitch, car === 6 ? Math.PI / 4 : Math.PI / 2);
     }
   }
   d.world.free();
@@ -471,7 +477,7 @@ test("home parking fits sloped terrain except for motorcycles", async () => {
   }
 });
 
-test("releasing tilt restores the incline on the next tick", () => {
+test("releasing tilt restores the incline after 48 ticks", () => {
   const land = new Land(42),
     d = new Drive();
   land.ground = (_, z) => -z * 0.25;
@@ -479,8 +485,8 @@ test("releasing tilt restores the incline on the next tick", () => {
     const p = { ...fresh(), car };
     d.reset(p, land);
     d.body.setLinvel({ x: 0, y: 0, z: -8 }, true);
-    d.step(p, land, new Set(["shiftleft"]));
-    d.step(p, land, new Set(["w"]));
+    for (let i = 0; i < 60; i++) d.step(p, land, new Set(["shiftleft"]));
+    for (let i = 0; i < 48; i++) d.step(p, land, new Set(["w"]));
     assert.ok(Math.abs(d.pitch - Math.atan(0.25)) < 1e-6);
   }
   d.world.free();

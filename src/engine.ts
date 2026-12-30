@@ -1,4 +1,4 @@
-import { Race, course } from "./race";
+import { Race, course, trialCourse, gateSeconds } from "./race";
 import { RaceView } from "./raceView";
 import { reflectRiver } from "./river.ts";
 import { Optics } from "./optics";
@@ -260,15 +260,14 @@ export class Engine {
     p.z = -this.start * 820;
     p.x = t.road(p.z);
     p.yaw = Math.atan2(t.road(p.z - 3) - p.x, 3);
-    const seconds = prior?.seconds ?? 60 + Math.floor(Math.random() * 121);
-    const gates =
-      prior?.gates ??
-      course(
-        t,
-        this.start,
-        this.event === 2 ? 1 : [10, 15, 20][this.length],
-        seconds,
-      );
+    const { gates, seconds } =
+      prior ??
+      (this.event === 2
+        ? trialCourse(t, this.start)
+        : {
+            gates: course(t, this.start, [10, 15, 20][this.length]),
+            seconds: gateSeconds,
+          });
     const race = (this.race = new Race(
       this.event,
       gates,

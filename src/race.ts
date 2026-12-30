@@ -13,17 +13,41 @@ export const distance = (a: Point, b: Point) =>
 export const radius = 5;
 export const triggerRadius = radius + 3;
 const hz = 60;
+export const gateSeconds = 15;
+const performanceFactors = [0.65, 0.8, 0.95];
+
+// Walk the designated road in one-metre sections. Only dry finish points
+// within the original 60–180 second trial window are eligible.
+export function trialCourse(t: Terrain, start: number, random = Math.random) {
+  let z = -start * 820,
+    x = t.road(z),
+    metres = 0;
+  const target = 1000 + random() * 2000;
+  let finish: Point | undefined,
+    seconds = 0;
+  while (metres < 3000) {
+    const nextX = t.road(--z);
+    metres += Math.hypot(1, nextX - x);
+    x = nextX;
+    if (metres < 1000 || metres > 3000 || Math.abs(t.riverOffset(z)) < 16)
+      continue;
+    finish = { x, z };
+    seconds = Math.round((metres * 60 * hz) / 1000) / hz;
+    if (metres >= target) break;
+  }
+  if (!finish) throw new Error("No dry trial finish on road");
+  return { gates: [finish], seconds };
+}
 export function course(
   t: Terrain,
   start: number,
   count: number,
-  seconds: number,
   random = Math.random,
 ) {
   let z = -start * 820;
   const points: Point[] = [];
   for (let i = 0; i < count; i++) {
-    z -= count === 1 ? seconds * (6 + random() * 4) : 68 + random() * 66;
+    z -= 68 + random() * 66;
     // Keep each gate clear of riverbanks and bridge rails.
     if (Math.abs(t.riverOffset(z)) < 16) z -= 32;
     points.push({ x: t.road(z), z });
@@ -43,6 +67,7 @@ export class Racer {
   z: number;
   left: number;
   pace: number;
+  accel = 0;
   constructor(name: string, x: number, z: number, left: number, pace: number) {
     this.name = name;
     this.x = x;
@@ -80,7 +105,12 @@ export class Race {
     this.start = start;
     this.top = top;
 
-    const clock = mode === 2 ? seconds * hz : mode === 3 ? 20 * hz : Infinity;
+    const clock =
+      mode === 2
+        ? Math.round(seconds * hz)
+        : mode === 3
+          ? gateSeconds * hz
+          : Infinity;
     this.racers.push(new Racer("You", start.x, start.z, clock, 0));
     this.player.car = playerCar;
     const fleet = vehicles.map((_, i) => i).filter((i) => i !== playerCar);
@@ -88,10 +118,8 @@ export class Race {
       for (let i = 0; i < 5; i++) {
         const z = start.z - 6 * (Math.floor(i / 2) + 1);
         const [model] = fleet.splice(Math.floor(random() * fleet.length), 1);
-        const pace =
-          Math.min(30, vehicles[model].speed) *
-          [0.38, 0.55, 0.73][difficulty] *
-          (0.74 + 0.31 * random());
+        const factor = performanceFactors[difficulty];
+        const pace = vehicles[model].speed * factor;
         this.racers.push(
           new Racer(
             ["Ari", "Kai", "Mira", "Dev", "Zoe"][i],
@@ -102,6 +130,7 @@ export class Race {
           ),
         );
         this.racers[i + 1].car = model;
+        this.racers[i + 1].accel = vehicles[model].accel * factor;
       }
   }
   get upcoming() {
@@ -162,11 +191,10 @@ export class Race {
         const lane = i % 2 ? -1.55 : 1.55;
         const dx = t.road(r.z - 1) - t.road(r.z);
         const bend = Math.abs(t.road(r.z - 8) - t.road(r.z) - dx * 8);
-        const pace = r.pace * (1 - 0.32 * Math.min(1, bend / 4));
-        r.speed += Math.max(
-          -0.18,
-          Math.min(0.08 + 0.024 * this.difficulty, pace - r.speed),
-        );
+        const pace =
+          r.pace *
+          (1 - [0.32, 0.19, 0.08][this.difficulty] * Math.min(1, bend / 4));
+        r.speed += Math.max(-0.18, Math.min(r.accel / hz, pace - r.speed));
         const prevX = r.x,
           prevZ = r.z;
         r.z -= r.speed / hz / Math.hypot(dx, 1);
@@ -179,7 +207,7 @@ export class Race {
         if (r.next === this.gates.length) {
           r.place = ++this.finishers;
           r.time = this.elapsed;
-        } else if (this.mode === 3) r.left = 20 * hz;
+        } else if (this.mode === 3) r.left = gateSeconds * hz;
       } else if (r.left <= 0) r.out = true;
     }
     if (this.mode === 3 && !this.finishers) {

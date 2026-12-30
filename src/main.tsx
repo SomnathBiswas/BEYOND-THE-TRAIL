@@ -558,7 +558,7 @@ function App() {
                           "Explore, change vehicles and shape your world",
                           "Six racers · three podium places",
                           "One finish · stay out of water",
-                          "20 seconds per gate · survive elimination",
+                          "15 seconds per gate · survive elimination",
                         ][i]
                       }
                     </small>
@@ -608,10 +608,10 @@ function App() {
                 <>
                   <p className="rules">
                     {g.event === 2
-                      ? "Beat a random 60–180 second limit. Reach the red finish on dry land. Use bridges to cross water."
+                      ? "Get 60 seconds per kilometre of road. Reach the red finish on dry land. Use bridges to cross water."
                       : g.event === 1
                         ? "Race five bots for the podium. Pass yellow gates in order, then cross the red finish."
-                        : "Beat five bots. Each yellow gate resets your 20 seconds. Reach the red finish first or be the last racer left."}
+                        : "Beat five bots. Each yellow gate resets your 15 seconds. Reach the red finish first or be the last racer left."}
                   </p>
                   {g.event !== 2 && (
                     <>
@@ -697,7 +697,8 @@ function App() {
                   >
                     <span>
                       <Trophy />
-                      Time limit<strong>{race.seconds}s</strong>
+                      Time limit
+                      <strong>{Number(race.seconds.toFixed(2))}s</strong>
                     </span>
                   </div>
                 ) : (

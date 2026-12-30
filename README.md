@@ -6,10 +6,10 @@ An endless single-player off-road game for WebGL2 browsers. Open Game modes and 
 
 - Free Roam lets you explore, change vehicles and adjust world settings.
 - Trophy Race puts you against five non-colliding bots. Clear 10, 15 or 20 gates in order, including the finish. The first three earn podium places.
-- Time Trial gives you 60–180 seconds to reach one random finish. Entering water or running out of time ends the trial.
-- Race Against Time gives each racer 20 seconds per gate. Missing a deadline eliminates that racer. Finish first or be the only racer left before anyone finishes.
+- Time Trial gives you 60 seconds per kilometre of road to reach a random finish 1–3 km away. Entering water or running out of time ends the trial.
+- Race Against Time gives each racer 15 seconds per gate. Missing a deadline eliminates that racer. Finish first or be the only racer left before anyone finishes.
 
-Both bot races offer Easy, Medium and Hard. Choose your vehicle and five bots draw distinct models from the remaining fleet. Multiplayer is marked Coming soon. Follow the arrow and minimap toward the current yellow gate or red finish. Courses follow roads in your chosen starting region. Recovery returns you to the last cleared gate without extending the timer. The fainter column and hollow map marker show the following gate. Each gate has an 8 m trigger and a 5 m visible radius. Retry with another vehicle keeps the course and time limit. Race sessions keep your Free Roam save separate.
+Easy, Medium and Hard bots use 65%, 80% and 95% of their vehicle’s speed and acceleration respectively. Choose your vehicle and five bots draw distinct models from the remaining fleet. Multiplayer is marked Coming soon. Follow the arrow and minimap toward the current yellow gate or red finish. Courses follow roads in your chosen starting region. Recovery returns you to the last cleared gate without extending the timer. The fainter column and hollow map marker show the following gate. Each gate has an 8 m trigger and a 5 m visible radius. Retry with another vehicle keeps the course and time limit. Race sessions keep your Free Roam save separate.
 
 ## Development
 
@@ -29,7 +29,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | --- | --- |
 | WASD or arrow keys | Accelerate, brake, reverse and turn |
 | Space | Handbrake |
-| Left Shift / Left Ctrl | Stoppie / wheelie on bikes, ATV and Monster Truck. Ground tilt is limited to 45°. Bikes and ATV can flip freely in flight. |
+| Left Shift / Left Ctrl | Stoppie / wheelie on bikes, ATV and Monster Truck. Lean to 45° in 1 second and release to level in 0.8 seconds. Bikes and ATV can flip freely in flight. |
 | Release tilt | Match the ground slope or level out horizontally in flight. Throttle and braking do not tilt the vehicle. |
 | C / drag | Cycle views / orbit |
 | R / B / H or L | Recover on trail / horn / headlights |

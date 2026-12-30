@@ -23,6 +23,7 @@ export class Drive {
   vy = 0;
   pitch = 0;
   stuntLift = 0;
+  leanUnits = 0;
   roll = 0;
   steer = 0;
   hit = false;
@@ -30,6 +31,7 @@ export class Drive {
   lastZ = Infinity;
   reset(p: Save, t: Land) {
     this.stuntLift = 0;
+    this.leanUnits = 0;
     this.travel.fill(0);
     this.rebound.fill(0);
     this.tipped = false;
@@ -213,8 +215,16 @@ export class Drive {
     const unlimited = bike || p.car === 2;
     const stunt = unlimited || p.car === 6;
     const tilt = down("controlleft") - down("shiftleft");
-    this.stuntLift = 0;
-    this.slip = Math.abs(lat) + Math.abs(gas) * (1 - power) * 6;
+    // 240 units per 45 degrees: 60 ticks to lean, 48 to recover.
+    // Track the input separately so slopes and takeoff never change its rate.
+    if (!stunt) this.leanUnits = 0;
+    else if (tilt) this.leanUnits += tilt * 4;
+    else this.leanUnits -= clamp(this.leanUnits, -5, 5);
+    if (grounded || !unlimited)
+      this.leanUnits = clamp(this.leanUnits, -240, 240);
+    const offset = (this.leanUnits / 240) * (Math.PI / 4);
+    this.pitch = (grounded ? angle : 0) + offset;
+    this.stuntLift = grounded ? halfLength * Math.abs(Math.sin(offset)) : 0;
     if (grounded) {
       const factor = off && patch !== "wood" ? 0.8 : 1;
       const top = v.speed * factor;
@@ -236,22 +246,6 @@ export class Drive {
       lat *= 1 - grip * dt;
       if (brake && !gas && Math.abs(s) < 0.12) s = 0;
       const lateral = this.steer * s;
-      const limitPitch = Math.PI / 4;
-      const targetPitch =
-        stunt && tilt ? tilt * limitPitch * clamp(Math.abs(s) / 4) : 0;
-      // Settle onto the closest equivalent orientation after a full flip.
-      const relative = this.pitch - angle;
-      const current = Math.atan2(Math.sin(relative), Math.cos(relative));
-      const offset =
-        targetPitch === 0
-          ? 0
-          : clamp(
-              current + (targetPitch - current) * 0.14,
-              -limitPitch,
-              limitPitch,
-            );
-      this.pitch = angle + offset;
-      if (stunt) this.stuntLift = halfLength * Math.abs(Math.sin(offset));
       const lean = bike
         ? -clamp(lateral * 0.032, -0.61, 0.61)
         : lateral * 0.006;
@@ -260,13 +254,6 @@ export class Drive {
         this.tipped = true;
     } else {
       this.roll = 0;
-      if (stunt && tilt) {
-        this.pitch += tilt * dt * (bike ? 2.6 : 1.85);
-        if (!unlimited)
-          this.pitch = clamp(this.pitch, -Math.PI / 4, Math.PI / 4);
-      } else {
-        this.pitch = 0;
-      }
     }
     this.spin = s + (brake ? 0 : gas * (1 - power) * 9);
     this.body.setLinvel(
