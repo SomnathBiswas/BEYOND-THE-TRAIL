@@ -58,6 +58,8 @@ export class Effects {
       0,
       1 - (y - t.ground(p.x, p.z)) * 0.6,
     );
+    const surface = t.surface(p.x, p.z),
+      water = surface === "water";
     this.timer += dt;
     if (
       this.timer > 0.046 &&
@@ -67,7 +69,7 @@ export class Effects {
       let u = small ? 0 : this.cursor % 2 ? 1 : -1;
       this.trail[this.cursor++ % 32] = {
         x: p.x + c * u - a * 1.55,
-        y: y + 0.22,
+        y: water ? 5.04 : y + 0.22,
         z: p.z + c * 1.55 + a * u,
         age: 0,
       };
@@ -75,7 +77,13 @@ export class Effects {
     }
     let count = 0;
     this.dust.material.color.set(
-      p.sky >= 3 && p.sky <= 5 ? 0x775441 : p.sky === 7 ? 0xfafafa : 0xf4ce90,
+      water
+        ? 0xc4faff
+        : surface === "mud" || (p.sky >= 3 && p.sky <= 5)
+          ? 0x775441
+          : p.sky === 7
+            ? 0xfafafa
+            : 0xf4ce90,
     );
     for (let q of this.trail) {
       q.age += dt;

@@ -1,3 +1,5 @@
+import { Tracks } from "./tracks";
+import { Wilderness } from "./wilderness";
 import { Haptics } from "./haptics";
 import { Effects } from "./effects";
 
@@ -16,6 +18,8 @@ export class Engine {
     antialias: !navigator.maxTouchPoints && innerWidth >= 800,
     preserveDrawingBuffer: true,
   });
+  tracks = new Tracks(this.scene);
+  wildlife = new Wilderness(this.scene);
   effects = new Effects(this.scene);
   sky = new Sky(this.scene);
   p = read(false);
@@ -208,6 +212,7 @@ export class Engine {
     this.load();
   }
   load() {
+    this.tracks.clear();
     this.land.clear();
     this.land.seed = this.p.seed;
     this.change();
@@ -291,7 +296,8 @@ export class Engine {
     p.dist += d;
     if (this.land.path(p.x, p.z) > 4) {
       p.wild += d;
-      if (p.sky >= 3 && p.sky <= 5) p.mud += d;
+      if ((p.sky >= 3 && p.sky <= 5) || this.land.surface(p.x, p.z) === "mud")
+        p.mud += d;
     }
     let reward = (n: number, msg: string) => {
       p.xp += n;
@@ -313,6 +319,23 @@ export class Engine {
       p.seen[l.id] = String(l.b);
       if (l.b === 3 && l.name.endsWith("Lookout")) p.seen.high = "yes";
       reward(100, "Discovered · " + l.name);
+    }
+    const i = Math.round(p.x / 256),
+      j = Math.round((p.z + 48) / 512);
+    const bridge = this.land.crossing(i, j),
+      cave = this.land.tunnel(i, j);
+    for (const point of [bridge, cave, this.land.grotto(i, j)]) {
+      if (!p.seen[point.id] && Math.hypot(p.x - point.x, p.z - point.z) < 7) {
+        p.seen[point.id] = String(b);
+        reward(
+          55,
+          point === bridge
+            ? "Timber Crossing"
+            : point === cave
+              ? "Echo Pass"
+              : "Crystal Grotto",
+        );
+      }
     }
     if (p.challenge && this.session >= 5000 && this.session - d < 5000) {
       p.challenge = false;
@@ -361,7 +384,16 @@ export class Engine {
     m.brake.color.set(
       this.keys.has("s") || this.keys.has(" ") ? 0xff705c : 0xb62010,
     );
-    this.sound.update(p, Math.abs(d.speed), play);
+    this.sound.update(
+      p,
+      Math.abs(d.speed),
+      play,
+      this.region,
+      clamp(1 - Math.abs(t.channel(p.x, p.z)) / 32),
+      t.surface(p.x, p.z),
+    );
+    t.animate(dt, p.wind);
+    this.wildlife.update(t, p, dt);
     t.stream(p.x, p.z, p.quality);
     let pos = m.root.position.set(p.x - t.ox, d.y, p.z - t.oz);
     m.root.rotation.set(d.pitch, -p.yaw, d.roll, "YXZ");
@@ -380,7 +412,7 @@ export class Engine {
       height = innerHeight,
       ratio = Math.min(
         devicePixelRatio,
-        [this.page === "garage" ? 1 : 0.65, 1, 1.5, 2][p.quality] *
+        [this.page === "garage" ? 1 : 0.62, 1, 1.5, 2][p.quality] *
           (this.battery ? 0.76 : play ? this.scale : 1),
       );
     if (
@@ -494,6 +526,19 @@ export class Engine {
             cam.position.y = Math.max(cam.position.y, aim.y + length * 0.85);
         }
       cam.lookAt(aim);
+    }
+    this.tracks.update(t, p, d.y, m.W, play ? dt : 0);
+    if (play) {
+      const surface = t.surface(p.x, p.z);
+      const change =
+        surface === "water"
+          ? -0.8
+          : surface === "mud"
+            ? Math.abs(d.speed) * 0.055
+            : p.sky >= 3 && p.sky <= 5
+              ? -0.045
+              : 0;
+      m.mud.value = clamp(m.mud.value + change * dt);
     }
     this.effects.update(p, t, d.y, Math.abs(d.speed) + d.slip, play ? dt : 0);
     this.renderer.render(this.scene, cam);

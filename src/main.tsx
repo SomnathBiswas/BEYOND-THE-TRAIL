@@ -53,6 +53,16 @@ function Mini() {
     c.setTransform(s, 0, 0, s, 150, 150);
     c.fillStyle = "#193131dd";
     c.fillRect(-300, -300, 600, 600);
+    c.strokeStyle = "#52b9cb";
+    c.lineWidth = 11;
+    const river = Math.round((p.z + 48) / 512) * 512 - 48;
+    for (const z of [river - 512, river, river + 512]) {
+      if (Math.abs(z - p.z) > 270) continue;
+      c.beginPath();
+      for (let x = -260; x <= 260; x += 5)
+        c.lineTo(x, z - p.z - t.channel(p.x + x, z));
+      c.stroke();
+    }
     c.lineWidth = 6;
     c.strokeStyle = "#edcf94";
     for (let i = -2; i <= 2; i++) {

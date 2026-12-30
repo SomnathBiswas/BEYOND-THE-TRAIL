@@ -27,6 +27,7 @@ function batch(g: T.Group) {
   );
   m.castShadow = true;
   g.add(m);
+  return m;
 }
 export function car(p: Save) {
   let root = new T.Group(),
@@ -434,7 +435,26 @@ export function car(p: Save) {
     box(0xffffdc, 0, 1, -0.77, 0.22, 0.2, 0.12);
     box(0xff2222, 0, 0.85, 0.77, 0.18, 0.09, 0.09);
   }
-  batch(body);
+  const paint = batch(body);
+  const mud = { value: 0 };
+  paint.material.onBeforeCompile = (shader) => {
+    shader.uniforms.mud = mud;
+    shader.vertexShader =
+      "varying vec3 partPos;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\npartPos=position;",
+      );
+    shader.fragmentShader =
+      "varying vec3 partPos;uniform float mud;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+    float fleck=fract(sin(dot(floor(partPos*23.),vec3(18.3,31.7,5.1)))*15634.8);
+    float dirt=mud*(1.-smoothstep(.28,1.28,partPos.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.063,.022),.85*smoothstep(fleck,fleck+.09,dirt));`,
+      );
+  };
   root.add(body, ...wheels);
   let brake = new T.MeshBasicMaterial({ color: 0xff2211 });
   for (let i of small ? [0] : [-1, 1]) {
@@ -445,5 +465,5 @@ export function car(p: Save) {
     l.position.set(i * 0.8, small ? 0.85 : h + 0.38, small ? 0.83 : L + 0.7);
     body.add(l);
   }
-  return { root, body, rider, wheels, r, L, W, brake };
+  return { mud, root, body, rider, wheels, r, L, W, brake };
 }

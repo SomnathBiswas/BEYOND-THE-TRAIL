@@ -116,3 +116,51 @@ test("drivetrain changes traction on wet grass and airtime earns no distance", (
   assert.equal(drive.step(p, land, new Set(["w"])), 0);
   drive.world.free();
 });
+test("bridges follow the road, clear the water and keep their approaches open", () => {
+  const t = new Land(42);
+  for (let i = -2; i <= 2; i++)
+    for (let j = -3; j <= 3; j++) {
+      const { x, z } = t.crossing(i, j);
+      for (let n = -9; n <= 9; n++) {
+        assert.ok(t.path(x, z + n) < 0.01);
+        assert.equal(t.surface(x, z + n), "wood");
+        assert.equal(t.ground(x, z + n), 5.63);
+      }
+      assert.equal(t.surface(x + 7, z), "water");
+      assert.ok(t.ground(x + 7, z) < 5);
+      assert.ok(Math.abs(t.ground(x, z + 9.01) - 5.63) < 0.3);
+    }
+});
+test("river, tunnel and cave discoveries are distinct and repeatable", () => {
+  const t = new Land(42),
+    u = new Land(42);
+  const ids = new Set();
+  for (const method of ["crossing", "tunnel", "grotto"]) {
+    const l = t[method](0, 0);
+    assert.deepEqual(l, u[method](0, 0));
+    ids.add(l.id);
+  }
+  assert.equal(ids.size, 3);
+});
+test("a shallow ford slows the Jeep and remains traversable", () => {
+  const land = new Land(42);
+  const drive = new Drive();
+  const bridge = land.crossing(0, 0);
+  function cross(offset) {
+    const p = fresh();
+    p.x = bridge.x + offset;
+    p.z = bridge.z + 8;
+    drive.reset(p, land);
+    const throttle = new Set(["w"]);
+    for (let tick = 1; tick <= 600; tick++) {
+      drive.step(p, land, throttle);
+      if (p.z < bridge.z - 8) return tick;
+    }
+    assert.fail("vehicle could not reach the opposite bank");
+  }
+  try {
+    assert.ok(cross(7) > cross(0));
+  } finally {
+    drive.world.free();
+  }
+});

@@ -3,6 +3,28 @@ import { clamp, type Save } from "./data";
 const color = (x: number) => new T.Color(x);
 export class Sky {
   bolt = 0;
+  drops = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { clock: { value: 0 }, strength: { value: 0 } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader:
+        "varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
+      fragmentShader: `varying vec2 v;uniform float clock,strength;
+    void main(){
+      vec2 p=v*vec2(32.,15.);
+      p.y+=clock*.69;
+      vec2 cell=floor(p);
+      float seed=fract(sin(dot(cell,vec2(23.71,13.28)))*1453.72);
+      vec2 q=fract(p)-vec2(.21+.55*seed,.46);
+      q.y*=.69;
+      float a=1.-smoothstep(.06,.092,length(q));
+      gl_FragColor=vec4(vec3(.81,.93,1.),a*strength*step(.79,seed)*(.14+.48*smoothstep(.01,.07,length(q))));
+    }`,
+    }),
+  );
   sun = new T.DirectionalLight(0xffdfa0, 2);
   fill = new T.HemisphereLight(0xfffaff, 0xffc79c, 1.7);
   lamp = new T.SpotLight(0xffefc0, 0, 44, 0.59, 0.6, 1.3);
@@ -30,8 +52,10 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);return mix(mix(hash(i),hash(i+vec
 void main(){
 vec3 r=normalize(d);float h=max(0.,r.y),s=distance(r,sun);
 vec3 col=mix(haze,mix(vec3(.009,.022,.08),vec3(.09,.46,.79),day),smoothstep(.01,.48,h));
-vec2 p=r.xz/(h+.055)*3.+time*.02;
-float n=noise(p)*.68+noise(p*3.)*.32;
+float sunset=day*(1.-smoothstep(.16,.52,sun.y));
+col=mix(col,vec3(1.,.32,.12),sunset*.53*(1.-smoothstep(.0,.42,h)));
+vec2 p=r.xz/(h+.055)*3.+time*.046;
+float n=noise(p)*.68+noise(p*3.+time*.04)*.32;
 col=mix(col,mix(haze,vec3(1.,.95,.88),day),smoothstep(.58,.66,n)*smoothstep(.04,.27,h)*.86);
 col+=vec3(step(.997,hash(floor(r.xy*380.)))*(1.-day)*h);
 col=mix(col,haze,cloud*.77);
@@ -60,6 +84,9 @@ gl_FragColor=vec4(col,1.);
     }),
   );
   constructor(scene: T.Scene) {
+    this.drops.frustumCulled = false;
+    this.drops.renderOrder = 100;
+    scene.add(this.drops);
     scene.fog = this.fog;
     scene.add(
       this.dome,
@@ -106,6 +133,10 @@ gl_FragColor=vec4(col,1.);
       .set(-Math.cos(rad) * 0.75, Math.max(0.16, Math.sin(rad)), -0.82)
       .normalize();
     this.u.time.value += dt * p.wind;
+    this.drops.visible = p.sky >= 3 && p.sky <= 5 && p.intensity > 0;
+    this.drops.material.uniforms.clock.value += dt;
+    this.drops.material.uniforms.strength.value =
+      p.intensity * (p.sky === 3 ? 0.38 : 0.76);
     this.u.day.value = day;
     this.dome.position.copy(cam.position);
     this.fog.color.lerp(

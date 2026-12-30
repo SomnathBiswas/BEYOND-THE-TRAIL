@@ -25,6 +25,10 @@ export function buildGrid(terrain: Terrain, X: number, Z: number) {
       c.lerp(rock, clamp((d - 13) / 32) * 0.7)
         .lerp(trail, clamp(4.8 - d))
         .multiplyScalar(0.72 + terrain.rand(x, z) * 0.45);
+      const surface = terrain.surface(x, z);
+      if (surface === "mud") c.lerp(rock, 0.55).multiplyScalar(0.46);
+      if (surface === "sand") c.set(0xeeb768);
+      if (Math.abs(terrain.channel(x, z)) < 8) c.lerp(rock, 0.49);
       pos.set([i * 2, terrain.height(x, z), j * 2], n * 3);
       c.toArray(colors, n * 3);
     }

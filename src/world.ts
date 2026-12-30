@@ -5,12 +5,47 @@ const groundMat = new T.MeshLambertMaterial({
   flatShading: true,
   vertexColors: true,
 });
+import { landmarks } from "./landmarks.ts";
+const flow = { value: 0 },
+  gust = { value: 0 };
+const water = new T.MeshLambertMaterial({ flatShading: true });
+water.onBeforeCompile = (shader) => {
+  shader.uniforms.flow = flow;
+  shader.vertexShader =
+    "varying vec3 streamPosition;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+ streamPosition=(instanceMatrix*vec4(position,1.)).xyz;`,
+    );
+  shader.fragmentShader =
+    "varying vec3 streamPosition;uniform float flow;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+ vec3 wp=streamPosition;
+ float streak=sin(wp.z*5.+sin(wp.x*1.6+flow*3.)+wp.y*5.+flow*4.);
+ diffuseColor.rgb+=vec3(.18,.27,.29)*smoothstep(.85,1.,streak);`,
+    );
+};
+const foliage = new T.MeshLambertMaterial({ flatShading: true });
+foliage.onBeforeCompile = (shader) => {
+  shader.uniforms.gust = gust;
+  shader.vertexShader =
+    "uniform float gust;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+ transformed.x+=.044*(position.y+.5)*sin(gust+instanceMatrix[3].x*.8+instanceMatrix[3].z*.3);`,
+    );
+};
 const shared = new T.MeshLambertMaterial({ flatShading: true });
 const shapes = [
   new T.BoxGeometry(),
   new T.ConeGeometry(0.5, 1, 7),
   new T.DodecahedronGeometry(0.5),
   new T.CylinderGeometry(0.43, 0.5, 1, 7),
+  new T.BoxGeometry(),
 ];
 import { buildGrid } from "./grid.ts";
 const indices: number[] = [];
@@ -57,6 +92,10 @@ export class Land extends Terrain {
   private worker?: Worker;
   private grids = new Map<string, ReturnType<typeof buildGrid> | null>();
   private center = "";
+  animate(dt: number, wind: number) {
+    flow.value += dt;
+    gust.value += dt * wind * 1.7;
+  }
   constructor(seed: number) {
     super(seed);
     if (typeof Worker === "undefined") return;
@@ -197,6 +236,7 @@ export class Land extends Terrain {
       obj.updateMatrix();
       batches[type].push([obj.matrix.clone(), new T.Color(c)]);
     }
+    landmarks(this, X, Z, put, blocks);
     let count = [82, 170, 225, 275][this.quality];
     for (let i = 0; i < count * 4; i++) {
       let x = X + 128 * this.rand(X + i, Z + 24),
@@ -205,8 +245,23 @@ export class Land extends Terrain {
         y = this.ground(x, z),
         r = this.rand(X + i, Z - i),
         b = this.biome(x, z);
-      if (Math.hypot(x, z) < 8 || d < 5 || i >= 100) {
-        if (i % 2 === 0)
+      if (
+        Math.abs(this.channel(x, z)) < 9 ||
+        (Math.abs(this.riverOffset(z) + 78) < 15 && d < 10)
+      )
+        continue;
+      if (Math.abs(this.riverOffset(z) + 10) < 15) {
+        const grotto = this.grotto(
+          Math.round(x / 256),
+          Math.round((z + 48) / 512),
+        );
+        if (Math.hypot(x - grotto.x, z - grotto.z) < 11) continue;
+      }
+      const shoulder = Math.abs(this.riverOffset(z) + 144) < 58 ? 14 : 5;
+      if (Math.hypot(x, z) < 8 || d < shoulder || i >= 100) {
+        if (i % 3 === 0 && d > 5 && b !== 2 && b !== 3)
+          put(1, b === 1 ? 0xffd864 : 0x83a639, x, y + 0.18, z, 0.32, 0.62);
+        else if (i % 2 === 0)
           put(
             2,
             d < 4 ? 0x96623f : 0xe8c74f,
@@ -283,6 +338,37 @@ export class Land extends Terrain {
         if (x < X || x >= X + 128 || z < Z || z >= Z + 128) continue;
         let y = this.ground(x, z);
         blocks.push({ x, z, r: 3.5 });
+        if (name.endsWith("Lodge")) {
+          for (const side of [-1, 1]) {
+            const xx = x + 9,
+              zz = z + side * 8,
+              yy = this.ground(xx, zz);
+            put(0, 0xb87849, xx, yy + 0.72, zz, 4.6, 3.9, 4.5);
+            put(1, 0x563531, xx, yy + 3.4, zz, 7.4, 2.2);
+            put(0, 0xffcd72, xx, yy + 1.42, zz + 2.27, 1.3, 1, 0.07);
+            blocks.push({ x: xx, z: zz, r: 2.8 });
+          }
+        } else {
+          const xx = x + 9,
+            yy = this.ground(xx, z);
+          put(0, 0x985641, xx, yy + 1, z, 6, 4, 4);
+          put(0, 0x414747, xx, yy + 3, z, 7, 0.36, 5);
+          put(0, 0x261e19, xx, yy + 1.4, z + 2.1, 3.8, 2.9, 0.14);
+          for (const side of [-1, 1])
+            put(
+              0,
+              0x765439,
+              xx,
+              yy + 1.4,
+              z + 2.21,
+              4.2,
+              0.23,
+              0.1,
+              0,
+              side * 0.45,
+            );
+          blocks.push({ x: xx, z, r: 3.4 });
+        }
         let s = name.endsWith("Lodge") ? 0 : 5;
         for (let a of [-2, 2])
           for (let b of [-2, 2])
@@ -306,7 +392,11 @@ export class Land extends Terrain {
       }
     batches.forEach((batch, i) => {
       if (!batch.length) return;
-      let m = new T.InstancedMesh(shapes[i], shared, batch.length);
+      let m = new T.InstancedMesh(
+        shapes[i],
+        i === 4 ? water : i === 1 ? foliage : shared,
+        batch.length,
+      );
       batch.forEach(([mat, c], j) => {
         m.setMatrixAt(j, mat);
         m.setColorAt(j, c);

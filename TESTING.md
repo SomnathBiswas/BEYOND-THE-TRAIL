@@ -36,3 +36,11 @@ All eight Node tests passed. The production build and both browser scripts passe
 The same 640 × 400 Low SwiftShader driving script sampled 32.3, 37.4, 39.7, 38.9, 36.9 and 35.0 FPS over consecutive ten-second windows. At 60 seconds the Jeep had covered 1,559 m. Resolution adjusts during driving and small displays use reduced antialiasing. This comparison measures the overall preset, including those image quality changes.
 
 Nine chunks and 28 renderer geometries stayed loaded throughout the drive. Sampled JS heap rose from 80.0 to 110.2 MB before forced collection. A separate stress check reset the vehicle across 50 successive 128 m chunk positions, forcing Chromium garbage collection every ten positions. Retained JS heap measured 33.6, 34.1, 33.6, 33.7 and 33.7 MB. These measurements exclude GPU memory. Physical device frame rates and long-duration stability remain unverified.
+
+## Phase 3 wilderness
+
+The production build and 11 Node tests passed. New coverage checks bridge alignment, traversable shallow water, and stable discovery IDs. Chromium checks confirmed one-time XP for all three new landmark types, shader compilation in sunny and rainy conditions, touch controls, save restoration and orientation handling.
+
+An earlier automated drive stalled after striking a tree at a switchback. The revised terrain clears wider shoulders near tight bends. The test driver now eases off the throttle above 15 m/s on those bends and checks both distance and sustained progress. Route and driver changes limit direct comparison with Phase 2.
+
+The 640 × 400 Low SwiftShader run reached 1,311 m at the 60-second sample. Consecutive 10-second windows measured 28.0, 32.5, 33.4, 38.0, 35.2 and 32.5 FPS. Nine chunks and 30–31 geometries remained active. Sampled JS heap grew from 77.4 to 97.7 MB. Physical phones, long-session memory and audio quality still need device testing.

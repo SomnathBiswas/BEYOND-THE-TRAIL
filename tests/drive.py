@@ -12,13 +12,18 @@ with sync_playwright() as a:
  p.wait_for_timeout(2000)
  p.screenshot(path='/tmp/trail-play.jpg')
  p.keyboard.up('w')
- print(p.evaluate("""async()=>{
+ samples=p.evaluate("""async()=>{
  let g=game,p=g.p,t=g.land,out=[],f=0,start=performance.now(),end=start;
  let old=g.tick.bind(g);g.tick=()=>{let delta=t.road(p.z-10)-p.x,err=Math.atan2(delta,10)-p.yaw;
- g.keys.clear();g.keys.add('w');if(Math.abs(err)>.04)g.keys.add(err>0?'d':'a');old()}
+ g.keys.clear();
+ const tight=Math.abs(t.riverOffset(p.z)+134)<46;
+ if(!tight||g.drive.speed<15)g.keys.add('w');if(Math.abs(err)>.04)g.keys.add(err>0?'d':'a');old()}
  while(performance.now()-start<65000){await new Promise(requestAnimationFrame);f++;let now=performance.now()
  if(now-end>10000){out.push([Math.round(g.session),p.x,p.z,f*1000/(now-end),performance.memory.usedJSHeapSize,g.renderer.info.memory.geometries,t.chunks.size,p.xp]);f=0;end=now}}
- g.save();return out}"""),flush=True)
+ g.save();return out}""")
+ print(samples,flush=True)
+ assert len(samples)>=6 and samples[-1][0]>950, "Drive did not cross enough terrain"
+ assert all(b[0]>a[0]+30 for a,b in zip(samples,samples[1:])), "Vehicle stalled"
  p.keyboard.press('Escape')
  p.screenshot(path='/tmp/trail-pause.jpg')
  b.close()

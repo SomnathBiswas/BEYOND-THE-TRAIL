@@ -107,14 +107,31 @@ export class Drive {
     const halfLength = bike || p.car === 2 ? 0.78 : p.car === 3 ? 1.65 : 1.32;
     const halfWidth = bike ? 0 : p.car === 2 ? 0.58 : p.car === 6 ? 1.28 : 0.99;
     const wet = rain ? clamp(p.intensity) : 0;
+    const patch = t.surface(x, z);
+    const resistance =
+      patch === "water"
+        ? 0.92
+        : patch === "mud"
+          ? 0.49
+          : patch === "sand"
+            ? 0.37
+            : 0;
     const surface =
-      b === 3
-        ? 0.48
-        : b === 2
-          ? 0.68
-          : off
-            ? (b === 4 ? 0.55 : 0.8) - 0.31 * wet
-            : 1 - 0.23 * wet;
+      patch === "water"
+        ? 0.54
+        : patch === "mud"
+          ? 0.41
+          : patch === "sand"
+            ? 0.52
+            : patch === "wood"
+              ? 0.96 - 0.24 * wet
+              : b === 3
+                ? 0.48
+                : b === 2
+                  ? 0.68
+                  : off
+                    ? (b === 4 ? 0.55 : 0.8) - 0.31 * wet
+                    : 1 - 0.23 * wet;
     const grip =
       v.grip * surface * (p.sky === 7 ? 0.72 : 1) * (brake ? 0.18 : 1);
     const contact = this.y <= t.ground(x, z) + 0.14;
@@ -187,6 +204,7 @@ export class Drive {
         1 -
         dt *
           (0.14 +
+            resistance +
             (b === 2 ? 0.15 : 0) +
             (off ? 0.1 : 0) +
             (gas ? 0 : 0.48) +
