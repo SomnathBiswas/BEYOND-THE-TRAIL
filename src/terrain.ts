@@ -113,6 +113,9 @@ export class Terrain {
       13 * this.noise(x, z, 85) +
       this.noise(x, z, 13) * 0.65 +
       a * a * (7 + 26 * this.noise(x, z, 57)) +
+      clamp((d - 8) / 18) *
+        1.8 *
+        Math.abs(this.noise(x + z * 0.48, z, 8) - 0.5) +
       clamp((d - 4) / 10) * this.noise(x, z, 4) * 1.3;
     const bank = Math.abs(this.channel(x, z));
     if (bank >= 24) return base;

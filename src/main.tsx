@@ -158,6 +158,7 @@ function App() {
           value={Number(p[k])}
           onChange={(e) => {
             Object.assign(p, { [k]: +e.target.value });
+            if (k === "hour") p.cycle = false;
             update();
           }}
         />
@@ -468,6 +469,15 @@ function App() {
                       </label>
                     ),
                   )}
+                  {select(
+                    "Livery",
+                    ["Factory", "Expedition", "Rally", "Rescue"],
+                    p.livery,
+                    (n) => {
+                      p.livery = n;
+                      g.change();
+                    },
+                  )}
                   <div className="colors">
                     {[
                       "#f36521",
@@ -553,6 +563,7 @@ function App() {
           {page === "world" && world}
           {photo && (
             <>
+              {slider("dof", "Depth of field", 0, 1.5, 0.05)}
               {slider("zoom", "Distance", 3, 22)}
               {slider("fov", "Field of view", 32, 90, 1)}
               {world}
@@ -580,6 +591,9 @@ function App() {
                 {g.fps} FPS ·{" "}
                 {g.fps < 28 ? "Low recommended" : "Current preset suitable"}
               </p>
+              {toggle("ao", "Ambient occlusion")}
+              {toggle("rays", "Sun rays & lens flare")}
+              {slider("dof", "Depth of field", 0, 1.5, 0.05)}
               {slider("fov", "Field of view", 35, 92, 1)}
               {slider("zoom", "Chase distance", 4, 13)}
               {slider("sensitivity", "Sensitivity", 0.25, 2)}

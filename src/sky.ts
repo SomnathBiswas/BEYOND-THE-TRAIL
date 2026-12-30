@@ -30,6 +30,7 @@ export class Sky {
   lamp = new T.SpotLight(0xffefc0, 0, 44, 0.59, 0.6, 1.3);
   fog = new T.FogExp2(0xffdfb0, 0.009);
   u = {
+    layers: { value: 4 },
     day: { value: 1 },
     haze: { value: this.fog.color },
     sun: { value: new T.Vector3() },
@@ -46,7 +47,7 @@ export class Sky {
 varying vec3 d;
 void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
-varying vec3 d;uniform vec3 haze,sun;uniform float day,time,cloud;
+varying vec3 d;uniform vec3 haze,sun;uniform float day,time,cloud,layers;
 float hash(vec2 p){return fract(sin(dot(p,vec2(41.5,19.2)))*43758.54);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 void main(){
@@ -56,10 +57,25 @@ float sunset=day*(1.-smoothstep(.16,.52,sun.y));
 col=mix(col,vec3(1.,.32,.12),sunset*.53*(1.-smoothstep(.0,.42,h)));
 vec2 p=r.xz/(h+.055)*3.+time*.046;
 float n=noise(p)*.68+noise(p*3.+time*.04)*.32;
-col=mix(col,mix(haze,vec3(1.,.95,.88),day),smoothstep(.58,.66,n)*smoothstep(.04,.27,h)*.86);
+float transmission=1.;
+vec3 scatter=vec3(0.);
+if(h>.035){
+ for(int i=0;i<8;i++){
+  if(float(i)>=layers)break;
+  float altitude=(float(i)+.5)/layers;
+  vec2 q=p+r.xz*altitude*.7/(h+.14);
+  float field=.64*noise(q)+.26*noise(q*2.8+time*.027)+.1*n;
+  float density=smoothstep(.52-cloud*.19,.72,field)*sin(altitude*3.14159);
+  float alpha=1.-exp(-density*4./layers);
+  vec3 light=mix(vec3(.29,.34,.46),vec3(1.,.96,.86),altitude+.23);
+  scatter+=transmission*alpha*light*(.12+day*.91);
+  transmission*=1.-alpha;
+ }
+ col=mix(col,col*transmission+scatter,smoothstep(.04,.19,h));
+}
 col+=vec3(step(.997,hash(floor(r.xy*380.)))*(1.-day)*h);
 col=mix(col,haze,cloud*.77);
-col+=vec3(1.,.62,.21)*day*(1.-cloud)*(.065/(s+.035)+1.-smoothstep(.052,.055,s));
+col+=vec3(1.,.62,.21)*day*transmission*(1.-cloud)*(.065/(s+.035)+1.-smoothstep(.052,.055,s));
 for(int i=0;i<3;i++){
 float a=float(i);vec2 v=normalize(r.xz)*(4.+a*2.)+a*7.;
 float ridge=.031+(.34-a*.081)*noise(v)+.06*noise(v*4.)+.018*noise(v*13.);
@@ -114,6 +130,25 @@ gl_FragColor=vec4(col,1.);
       ),
     );
   }
+  private probe = new T.WebGLCubeRenderTarget(64, { type: T.HalfFloatType });
+  private capture = new T.CubeCamera(0.1, 950, this.probe);
+  private skyScene = new T.Scene();
+  private lastProbe = "";
+  reflect(renderer: T.WebGLRenderer, scene: T.Scene, p: Save) {
+    const key = [
+      Math.round(p.hour * 4),
+      Math.round(this.u.cloud.value * 5),
+    ].join("/");
+    if (this.lastProbe === key) return;
+    if (!this.skyScene.children.length)
+      this.skyScene.add(new T.Mesh(this.dome.geometry, this.dome.material));
+    if (!renderer.extensions.has("EXT_color_buffer_float"))
+      this.probe.texture.type = T.UnsignedByteType;
+    this.capture.update(renderer, this.skyScene);
+    scene.environment = this.probe.texture;
+    scene.environmentIntensity = 0.38;
+    this.lastProbe = key;
+  }
   update(
     p: Save,
     cam: T.Camera,
@@ -132,6 +167,7 @@ gl_FragColor=vec4(col,1.);
     let sun = this.u.sun.value
       .set(-Math.cos(rad) * 0.75, Math.max(0.16, Math.sin(rad)), -0.82)
       .normalize();
+    this.u.layers.value = [2, 4, 6, 8][p.quality];
     this.u.time.value += dt * p.wind;
     this.drops.visible = p.sky >= 3 && p.sky <= 5 && p.intensity > 0;
     this.drops.material.uniforms.clock.value += dt;
@@ -193,7 +229,7 @@ gl_FragColor=vec4(col,1.);
         ),
       );
       this.particles.material.color.set(p.sky === 8 ? 0xeabc6b : 0xffffff);
-      for (let i = 0; i < attr.count; i++) {
+      for (let i = 0; i < this.particles.geometry.drawRange.count; i++) {
         let y = attr.getY(i) - dt * (snow ? 2 : 18),
           x = attr.getX(i) + dt * p.wind * 3;
         attr.setY(i, y < -4 ? 18 : y);

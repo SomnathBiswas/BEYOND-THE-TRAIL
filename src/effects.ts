@@ -26,6 +26,24 @@ export class Effects {
     32,
   );
   trail = Array.from({ length: 32 }, () => ({ x: 0, y: 0, z: 0, age: 3 }));
+  private spray = new T.Points(
+    new T.BufferGeometry(),
+    new T.PointsMaterial({
+      size: 0.046,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+    }),
+  );
+  private coords = new T.BufferAttribute(new Float32Array(96 * 3), 3).setUsage(
+    T.DynamicDrawUsage,
+  );
+  private bits = Array.from({ length: 96 }, () => ({
+    pos: new T.Vector3(),
+    vel: new T.Vector3(),
+    life: 0,
+  }));
+  private next = 0;
   cursor = 0;
   timer = 0;
   dummy = new T.Object3D();
@@ -38,7 +56,9 @@ export class Effects {
       }
     this.surface.setAttribute("color", new T.Float32BufferAttribute(rgba, 4));
     this.shadow.frustumCulled = this.dust.frustumCulled = false;
-    scene.add(this.shadow, this.dust);
+    this.spray.geometry.setAttribute("position", this.coords);
+    this.spray.frustumCulled = false;
+    scene.add(this.shadow, this.dust, this.spray);
   }
   update(p: Save, t: Land, y: number, speed: number, dt: number) {
     const a = Math.sin(p.yaw),
@@ -73,6 +93,19 @@ export class Effects {
         z: p.z + c * 1.55 + a * u,
         age: 0,
       };
+      const start = this.trail[(this.cursor - 1) % 32];
+      for (let i = 0; i < 2 + p.quality * 2; i++) {
+        const b = this.bits[this.next++ % 96],
+          side = (Math.random() - 0.5) * 3,
+          back = Math.min(7, speed * 0.35) * Math.random();
+        b.pos.set(start.x, start.y, start.z);
+        b.vel.set(
+          c * side - a * back,
+          Math.random() * (water ? 5 : 3),
+          a * side + c * back,
+        );
+        b.life = 0.28 + Math.random() * 0.31;
+      }
       this.timer = 0;
     }
     let count = 0;
@@ -85,6 +118,17 @@ export class Effects {
             ? 0xfafafa
             : 0xf4ce90,
     );
+    let live = 0;
+    for (const b of this.bits) {
+      if ((b.life -= dt) <= 0) continue;
+      b.vel.y -= 10 * dt;
+      b.pos.addScaledVector(b.vel, dt);
+      this.coords.setXYZ(live++, b.pos.x - t.ox, b.pos.y, b.pos.z - t.oz);
+    }
+    this.spray.visible = live > 0;
+    this.spray.material.color.copy(this.dust.material.color);
+    this.spray.geometry.setDrawRange(0, live);
+    this.coords.needsUpdate = live > 0;
     for (let q of this.trail) {
       q.age += dt;
       if (q.age > 1.35) continue;

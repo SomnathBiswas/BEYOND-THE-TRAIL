@@ -1,3 +1,4 @@
+import { graphics } from "./livery.ts";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -215,7 +216,7 @@ export function car(p: Save) {
     for (const side of [-1, 1]) {
       const x = 0.73 * side;
       box(c, x, 0.73, 0, 0.14, 0.48, 1.84, -0.08, 0.055);
-      box(cream, x * 1.1, 0.77, 0, 0.019, 0.074, 1.57, -0.08);
+      if (!p.livery) box(cream, x * 1.1, 0.77, 0, 0.019, 0.074, 1.57, -0.08);
       tube(black, [x, 0.54, -1.67], [x, 1.8, -0.51], 0.058);
       tube(black, [x, 1.8, 0.48], [x, 0.57, 1.8], 0.061);
       tube(c, [x, 1.8, 0.48], [x, 0.52, 0.59], 0.067);
@@ -436,9 +437,22 @@ export function car(p: Save) {
     box(0xff2222, 0, 0.85, 0.77, 0.18, 0.09, 0.09);
   }
   const paint = batch(body);
+  const decal = graphics(p.livery, k);
+  const panel = new T.Vector4(
+    bike ? 0.94 : small ? 0.65 : bug ? 0.73 : h + 0.38,
+    bike ? 0.35 : small ? 0.38 : bug ? 0.43 : 0.62,
+    bike ? 0.8 : small ? 1.37 : bug ? 1.74 : 2.55,
+    bike ? -0.26 : 0,
+  );
   const mud = { value: 0 };
   paint.material.onBeforeCompile = (shader) => {
-    shader.uniforms.mud = mud;
+    Object.assign(shader.uniforms, {
+      mud,
+      decal: { value: decal },
+      panel: { value: panel },
+      basePaint: { value: new T.Color(c) },
+      styleId: { value: p.livery },
+    });
     shader.vertexShader =
       "varying vec3 partPos;\n" +
       shader.vertexShader.replace(
@@ -446,14 +460,30 @@ export function car(p: Save) {
         "#include <begin_vertex>\npartPos=position;",
       );
     shader.fragmentShader =
-      "varying vec3 partPos;uniform float mud;\n" +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-    float fleck=fract(sin(dot(floor(partPos*23.),vec3(18.3,31.7,5.1)))*15634.8);
+      "varying vec3 partPos;uniform float mud,styleId;uniform sampler2D decal;uniform vec4 panel;uniform vec3 basePaint;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+bool coated=distance(diffuseColor.rgb,basePaint)<.007;
+ vec2 uvD=vec2(.5-sign(partPos.x)*(partPos.z-panel.w)/panel.z,.5+(partPos.y-panel.x)/panel.y);
+ vec4 badge=texture2D(decal,uvD);
+ if(coated && styleId>.5){
+ if(abs(uvD.x-.5)<.5&&abs(uvD.y-.5)<.5)diffuseColor.rgb=mix(diffuseColor.rgb,badge.rgb,badge.a);
+ else if(abs(partPos.z-panel.w)>panel.z*.48){
+ float band=abs(partPos.x)/panel.y;
+ if(band<.22) diffuseColor.rgb=vec3(.008,.017,.025);
+ if(abs(band-.28)<.022)diffuseColor.rgb=vec3(1.,.91,.72);
+ }}
+ float fleck=fract(sin(dot(floor(partPos*23.),vec3(18.3,31.7,5.1)))*15634.8);
     float dirt=mud*(1.-smoothstep(.28,1.28,partPos.y));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.063,.022),.85*smoothstep(fleck,fleck+.09,dirt));`,
-      );
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `#include <roughnessmap_fragment>
+ if(coated)roughnessFactor=mix(.24,.88,dirt);`,
+        );
   };
   root.add(body, ...wheels);
   let brake = new T.MeshBasicMaterial({ color: 0xff2211 });
@@ -465,5 +495,5 @@ export function car(p: Save) {
     l.position.set(i * 0.8, small ? 0.85 : h + 0.38, small ? 0.83 : L + 0.7);
     body.add(l);
   }
-  return { mud, root, body, rider, wheels, r, L, W, brake };
+  return { decal, mud, root, body, rider, wheels, r, L, W, brake };
 }

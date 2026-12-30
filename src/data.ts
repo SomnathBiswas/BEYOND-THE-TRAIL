@@ -52,7 +52,11 @@ export function fresh() {
     rack: true,
     spare: true,
     hour: 16.8,
-    cycle: true,
+    cycle: false,
+    ao: true,
+    rays: true,
+    dof: 0.72,
+    livery: 1,
     rate: 1,
     sky: 0,
     intensity: 1,
@@ -88,6 +92,12 @@ export function read(box: boolean) {
   let p = fresh();
   try {
     let q = JSON.parse(localStorage.getItem("trail1" + box) || "null");
+    if (q?.version === 1) {
+      q.ao ??= true;
+      q.rays ??= true;
+      q.dof ??= 0.72;
+      q.livery ??= 0;
+    }
     if (
       q?.version === 1 &&
       Object.keys(p).every(

@@ -1,3 +1,4 @@
+import { Optics } from "./optics";
 import { Tracks } from "./tracks";
 import { Wilderness } from "./wilderness";
 import { Haptics } from "./haptics";
@@ -11,6 +12,7 @@ import { Drive } from "./drive";
 import { Sky } from "./sky";
 import { read, fresh, vehicles, regions, awards, clamp, mod } from "./data";
 export class Engine {
+  optics = new Optics();
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(60, 1, 0.05, 900);
   renderer = new T.WebGLRenderer({
@@ -194,6 +196,7 @@ export class Engine {
   }
   change() {
     this.scene.remove(this.model.root);
+    this.model.decal?.dispose();
     this.model.root.traverse((o) => {
       if (o instanceof T.Mesh) {
         o.geometry.dispose();
@@ -392,7 +395,11 @@ export class Engine {
       clamp(1 - Math.abs(t.channel(p.x, p.z)) / 32),
       t.surface(p.x, p.z),
     );
-    t.animate(dt, p.wind);
+    t.animate(
+      dt,
+      p.wind,
+      p.sky >= 3 && p.sky <= 5 ? p.intensity * (p.sky === 3 ? 0.55 : 1) : 0,
+    );
     this.wildlife.update(t, p, dt);
     t.stream(p.x, p.z, p.quality);
     let pos = m.root.position.set(p.x - t.ox, d.y, p.z - t.oz);
@@ -541,7 +548,18 @@ export class Engine {
       m.mud.value = clamp(m.mud.value + change * dt);
     }
     this.effects.update(p, t, d.y, Math.abs(d.speed) + d.slip, play ? dt : 0);
-    this.renderer.render(this.scene, cam);
+    this.sky.reflect(this.renderer, this.scene, p);
+    this.optics.render(
+      this.renderer,
+      this.scene,
+      cam,
+      this.sky,
+      p,
+      pos,
+      photo,
+      mode === 1 || mode === 2,
+      this.battery,
+    );
     this.frames++;
     if (now - this.stamp > 1000) {
       this.fps = Math.round((this.frames * 1000) / (now - this.stamp));

@@ -1,10 +1,7 @@
 import * as T from "three";
 import { Terrain } from "./terrain.ts";
 import { clamp, mod } from "./data.ts";
-const groundMat = new T.MeshLambertMaterial({
-  flatShading: true,
-  vertexColors: true,
-});
+import { groundMat, moisture } from "./surface.ts";
 import { landmarks } from "./landmarks.ts";
 const flow = { value: 0 },
   gust = { value: 0 };
@@ -92,7 +89,13 @@ export class Land extends Terrain {
   private worker?: Worker;
   private grids = new Map<string, ReturnType<typeof buildGrid> | null>();
   private center = "";
-  animate(dt: number, wind: number) {
+  animate(dt: number, wind: number, rain: number) {
+    moisture.value = T.MathUtils.damp(
+      moisture.value,
+      0.08 + 0.92 * clamp(rain),
+      rain ? 0.95 : 0.22,
+      dt,
+    );
     flow.value += dt;
     gust.value += dt * wind * 1.7;
   }
