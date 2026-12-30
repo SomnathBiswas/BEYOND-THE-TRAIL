@@ -326,20 +326,10 @@ export class Engine {
     }
     const i = Math.round(p.x / 256),
       j = Math.round((p.z + 48) / 512);
-    const bridge = this.land.crossing(i, j),
-      cave = this.land.tunnel(i, j);
-    for (const point of [bridge, cave, this.land.grotto(i, j)]) {
-      if (!p.seen[point.id] && Math.hypot(p.x - point.x, p.z - point.z) < 7) {
-        p.seen[point.id] = String(b);
-        reward(
-          55,
-          point === bridge
-            ? "Timber Crossing"
-            : point === cave
-              ? "Echo Pass"
-              : "Crystal Grotto",
-        );
-      }
+    const bridge = this.land.crossing(i, j);
+    if (!p.seen[bridge.id] && Math.hypot(p.x - bridge.x, p.z - bridge.z) < 7) {
+      p.seen[bridge.id] = String(b);
+      reward(55, "Timber Crossing");
     }
     if (p.challenge && this.session >= 5000 && this.session - d < 5000) {
       p.challenge = false;

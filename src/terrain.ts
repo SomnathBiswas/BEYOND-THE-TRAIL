@@ -78,23 +78,6 @@ export class Terrain {
       x = i * 256 + this.road(z);
     return { x, z, id: this.seed + ":bridge:" + i + ":" + j };
   }
-  grotto(i: number, j: number) {
-    const bridge = this.crossing(i, j),
-      x = bridge.x - 23;
-    return {
-      x,
-      z: bridge.z - this.channel(x, bridge.z) - 10,
-      id: this.seed + ":grotto:" + i + ":" + j,
-    };
-  }
-  tunnel(i: number, j: number) {
-    const z = j * 512 - 126;
-    return {
-      x: i * 256 + this.road(z),
-      z,
-      id: this.seed + ":cave:" + i + ":" + j,
-    };
-  }
   cross(x: number) {
     return 115 + 25 * Math.sin(x / 66);
   }

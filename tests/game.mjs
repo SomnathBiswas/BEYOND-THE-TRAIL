@@ -131,16 +131,30 @@ test("bridges follow the road, clear the water and keep their approaches open", 
       assert.ok(Math.abs(t.ground(x, z + 9.01) - 5.63) < 0.3);
     }
 });
-test("river, tunnel and cave discoveries are distinct and repeatable", () => {
-  const t = new Land(42),
-    u = new Land(42);
-  const ids = new Set();
-  for (const method of ["crossing", "tunnel", "grotto"]) {
-    const l = t[method](0, 0);
-    assert.deepEqual(l, u[method](0, 0));
-    ids.add(l.id);
+test("river landmarks have only low stones and bridge barriers", async () => {
+  const { landmarks } = await import("../src/landmarks.ts");
+  const land = new Land(42);
+  for (const j of [-1, 0, 1]) {
+    const bridge = land.crossing(0, j);
+    assert.deepEqual(bridge, new Land(42).crossing(0, j));
+    const blocks = [];
+    for (const x of [-128, 0])
+      landmarks(
+        land,
+        x,
+        j * 512 - 128,
+        (kind, color, x, y, z, w, h, l) => {
+          if (kind === 5) assert.ok(Math.max(w, h, l) <= 1.5);
+          if (kind === 4) assert.ok(y < 5.1);
+        },
+        blocks,
+      );
+    assert.ok(blocks.length > 0);
+    for (const b of blocks)
+      assert.ok(
+        Math.abs(b.x - bridge.x) <= 3.51 && Math.abs(b.z - bridge.z) <= 9,
+      );
   }
-  assert.equal(ids.size, 3);
 });
 test("a shallow ford slows the Jeep and remains traversable", () => {
   const land = new Land(42);
@@ -179,7 +193,7 @@ test("river clock advances at one fifth speed and pads stay off the bridge", asy
       x0,
       -128,
       (kind, color, x, y, z) => {
-        if (kind !== 10) return;
+        if (kind !== 4) return;
         count++;
         assert.equal(land.surface(x, z), "water");
         assert.ok(land.ground(x, z) < 5 && y > 5);

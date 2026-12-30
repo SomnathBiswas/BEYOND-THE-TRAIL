@@ -6,26 +6,6 @@ import { groundMat, moisture } from "./surface.ts";
 import { landmarks } from "./landmarks.ts";
 import { flow, padShape, pads, river } from "./river.ts";
 const gust = { value: 0 };
-const water = new T.MeshLambertMaterial({ flatShading: true });
-water.onBeforeCompile = (shader) => {
-  shader.uniforms.flow = flow;
-  shader.vertexShader =
-    "varying vec3 streamPosition;\n" +
-    shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
- streamPosition=(instanceMatrix*vec4(position,1.)).xyz;`,
-    );
-  shader.fragmentShader =
-    "varying vec3 streamPosition;uniform float flow;\n" +
-    shader.fragmentShader.replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
- vec3 wp=streamPosition;
- float streak=sin(wp.z*5.+sin(wp.x*1.6+flow*3.)+wp.y*5.+flow*4.);
- diffuseColor.rgb+=vec3(.18,.27,.29)*smoothstep(.85,1.,streak);`,
-    );
-};
 const foliage = new T.MeshLambertMaterial({ flatShading: true });
 foliage.onBeforeCompile = (shader) => {
   shader.uniforms.gust = gust;
@@ -48,13 +28,12 @@ const shapes = [
   new T.ConeGeometry(0.5, 1, 7),
   new T.DodecahedronGeometry(0.5),
   new T.CylinderGeometry(0.43, 0.5, 1, 7),
-  new T.BoxGeometry(),
+  padShape,
   crag,
   plant("pine"),
   plant("grass"),
   plant("crown"),
   new T.PlaneGeometry().rotateX(-Math.PI / 2),
-  padShape,
 ];
 import { buildGrid } from "./grid.ts";
 const indices: number[] = [];
@@ -309,18 +288,7 @@ export class Land extends Terrain {
         y = this.ground(x, z),
         r = this.rand(X + i, Z - i),
         b = this.biome(x, z);
-      if (
-        Math.abs(this.channel(x, z)) < 9 ||
-        (Math.abs(this.riverOffset(z) + 78) < 15 && d < 10)
-      )
-        continue;
-      if (Math.abs(this.riverOffset(z) + 10) < 15) {
-        const grotto = this.grotto(
-          Math.round(x / 256),
-          Math.round((z + 48) / 512),
-        );
-        if (Math.hypot(x - grotto.x, z - grotto.z) < 11) continue;
-      }
+      if (Math.abs(this.channel(x, z)) < 9) continue;
       const shoulder = Math.abs(this.riverOffset(z) + 144) < 58 ? 14 : 5;
       if (Math.hypot(x, z) < 8 || d < shoulder || i >= 100) {
         if (i % 3 === 0 && d > 5 && b !== 2 && b !== 3)
@@ -356,19 +324,8 @@ export class Land extends Terrain {
         continue;
       let h = 4 + r * 8;
       if (r < 0.22 || b === 5 || (b === 2 && r > 0.64)) {
-        let s = 0.6 + r * 4;
-        put(
-          5,
-          b === 2 ? 0xbc5730 : 0x797573,
-          x,
-          y,
-          z,
-          s,
-          b === 2 ? s * 3 : s * 1.35,
-          s,
-          r * 12,
-        );
-        blocks.push({ x, z, r: s * 0.44 });
+        const s = 0.45 + r * 0.72;
+        put(5, b === 2 ? 0xbc5730 : 0x797573, x, y, z, s, s * 0.76, s, r * 12);
       } else if (b === 2) {
         put(3, 0x589055, x, y + 1, z, 0.55, 3);
         put(0, 0x589055, x + 0.4, y + 1, z, 0.8, 0.3, 0.3);
@@ -484,15 +441,13 @@ export class Land extends Terrain {
         shapes[i],
         i === 9
           ? river
-          : i === 10
+          : i === 4
             ? pads
-            : i === 4
-              ? water
-              : i === 5
-                ? stone
-                : i >= 6
-                  ? needles
-                  : shared,
+            : i === 5
+              ? stone
+              : i >= 6
+                ? needles
+                : shared,
         batch.length,
       );
       batch.forEach(([mat, c], j) => {
