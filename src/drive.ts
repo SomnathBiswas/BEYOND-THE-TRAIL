@@ -10,6 +10,14 @@ export class Drive {
       .setCcdEnabled(true),
   );
   obstacles: R.Collider[] = [];
+  fourWheel = true;
+  locked = false;
+  slip = 0;
+  spin = 0;
+  tipped = false;
+  loads = new Float32Array(4);
+  travel = new Float32Array(4);
+  rebound = new Float32Array(4);
   speed = 0;
   y = 0;
   vy = 0;
@@ -20,6 +28,11 @@ export class Drive {
   lastX = Infinity;
   lastZ = Infinity;
   reset(p: Save, t: Land) {
+    this.travel.fill(0);
+    this.rebound.fill(0);
+    this.tipped = false;
+    this.slip = this.spin = 0;
+    this.hit = false;
     this.world.free();
     this.world = new R.World({ x: 0, y: 0, z: 0 });
     this.body = this.world.createRigidBody(
@@ -84,18 +97,35 @@ export class Drive {
     let b = t.biome(x, z),
       off = t.path(x, z) > 4,
       rain = p.sky >= 3 && p.sky <= 5;
-    let grip =
-      v.grip *
-      (off ? v.traction / 110 : 1) *
-      (rain || p.sky === 7 ? 0.64 : 1) *
-      (b === 3 ? 0.52 : 1) *
-      (brake ? 0.22 : 1);
-    let floor = t.ground(x, z),
-      contact = this.y <= floor + 0.14;
+    if (this.tipped) {
+      this.roll += (Math.sign(this.roll) * Math.PI - this.roll) * 0.095;
+      this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      this.speed = this.spin = 0;
+      return 0;
+    }
+    const bike = p.car === 1 || p.car === 5;
+    const halfLength = bike || p.car === 2 ? 0.78 : p.car === 3 ? 1.65 : 1.32;
+    const halfWidth = bike ? 0 : p.car === 2 ? 0.58 : p.car === 6 ? 1.28 : 0.99;
+    const wet = rain ? clamp(p.intensity) : 0;
+    const surface =
+      b === 3
+        ? 0.48
+        : b === 2
+          ? 0.68
+          : off
+            ? (b === 4 ? 0.55 : 0.8) - 0.31 * wet
+            : 1 - 0.23 * wet;
+    const grip =
+      v.grip * surface * (p.sky === 7 ? 0.72 : 1) * (brake ? 0.18 : 1);
+    const contact = this.y <= t.ground(x, z) + 0.14;
     this.steer += (turn - this.steer) * 0.13;
     if (contact)
       p.yaw +=
-        (this.steer * v.turn * dt * clamp(this.speed / 4, -1, 1)) /
+        (this.steer *
+          v.turn *
+          (this.locked && this.fourWheel && !bike ? 0.8 : 1) *
+          dt *
+          clamp(this.speed / 4, -1, 1)) /
         (1 + Math.abs(this.speed) * 0.057);
     let a = Math.sin(p.yaw),
       c = Math.cos(p.yaw),
@@ -104,12 +134,55 @@ export class Drive {
       lat = velocity.x * c + velocity.z * a;
     const sample = (f: number, l: number) =>
       t.ground(x + a * f + c * l, z - c * f + a * l);
-    let slope = (sample(1.4, 0) - sample(-1.4, 0)) / 2.8;
-    if (contact) {
-      s +=
-        (gas * (gas * s < 0 ? 16 : v.accel * (off ? v.traction / 100 : 1)) -
-          slope * 8) *
+    const front = sample(halfLength, 0),
+      rear = sample(-halfLength, 0);
+    const slope = (front - rear) / (2 * halfLength);
+    const bank = (sample(0, 1) - sample(0, -1)) * 0.5;
+    let contacts = 0;
+    this.loads.fill(0);
+    const wheels = bike ? 2 : 4;
+    const limit = v.clearance * 0.006;
+    for (let i = 0; i < wheels; i++) {
+      const forward = i < wheels / 2 ? halfLength : -halfLength;
+      const side = i % 2 ? halfWidth : -halfWidth;
+      const gap =
+        sample(forward, side) -
+        this.y -
+        forward * Math.sin(this.pitch) -
+        side * Math.sin(this.roll);
+      const target = clamp(gap, -limit, limit);
+      const spring = v.spring;
+      this.rebound[i] +=
+        ((target - this.travel[i]) * spring * spring -
+          1.6 * spring * this.rebound[i]) *
         dt;
+      this.travel[i] = clamp(
+        this.travel[i] + this.rebound[i] * dt,
+        -limit,
+        limit,
+      );
+      if (gap >= -limit) {
+        contacts++;
+        const load = clamp(1 + this.travel[i] / limit, 0.25, 1.4);
+        this.loads[i] = load;
+      }
+    }
+    const grounded = contacts > 0 && contact;
+    const allDrive = this.fourWheel && !bike;
+    // Open axles are limited by the lighter wheel. Locked axles share torque.
+    const [fl, fr, rl, rr] = this.loads;
+    const rearLoad = bike ? fr : Math.min(rl, rr);
+    const openLoad = allDrive ? (Math.min(fl, fr) + rearLoad) / 2 : rearLoad;
+    const load = allDrive && this.locked ? (fl + fr + rl + rr) / 4 : openLoad;
+    const traction =
+      surface * (off ? v.traction / 100 : 1) * (allDrive ? 1.25 : 1);
+    const power = clamp(traction * load);
+    this.slip = Math.abs(lat) + Math.abs(gas) * (1 - power) * 6;
+    this.spin = brake ? 0 : s + gas * (1 - power) * 9;
+    if (grounded) {
+      const braking = gas * s < 0;
+      const force = gas * (braking ? 17 * Math.sqrt(surface) : v.accel * power);
+      s += (force - slope * 8) * dt;
       s *=
         1 -
         dt *
@@ -117,10 +190,18 @@ export class Drive {
             (b === 2 ? 0.15 : 0) +
             (off ? 0.1 : 0) +
             (gas ? 0 : 0.48) +
-            brake * 6);
+            brake * 5);
       s = clamp(s, -8, v.speed);
       lat *= 1 - grip * dt;
       if (!gas && Math.abs(s) < 0.12) s = 0;
+      const lateral = this.steer * s;
+      this.pitch += (Math.atan(slope) + force * 0.005 - this.pitch) * 0.14;
+      const lean = bike
+        ? -clamp(lateral * 0.032, -0.61, 0.61)
+        : lateral * 0.006;
+      this.roll += (Math.atan(bank) + lean - this.roll) * 0.13;
+      if (!bike && Math.abs(this.roll) > 0.95 && Math.abs(s) > 4)
+        this.tipped = true;
     }
     this.body.setLinvel(
       { x: a * s + c * lat, y: 0, z: -c * s + a * lat },
@@ -137,15 +218,15 @@ export class Drive {
     this.y += this.vy * dt;
     let g = t.ground(p.x, p.z);
     if (this.y <= g) {
+      if (this.vy < -4) {
+        for (let i = 0; i < wheels; i++)
+          this.rebound[i] += Math.min(4, -this.vy * 0.35);
+      }
       this.y = g;
       this.vy = clamp(slope * s, -6, 7);
     }
-    this.pitch += (Math.atan(slope) - this.pitch) * 0.14;
-    this.roll +=
-      (Math.atan((sample(0, 1) - sample(0, -1)) * 0.5) +
-        this.steer * s * (v.mass < 300 ? -0.029 : 0.006) -
-        this.roll) *
-      0.13;
-    return contact && distance < 0.9 && Math.abs(s) > 0.15 ? distance : 0;
+    return grounded && !this.tipped && distance < 0.9 && Math.abs(s) > 0.15
+      ? distance
+      : 0;
   }
 }

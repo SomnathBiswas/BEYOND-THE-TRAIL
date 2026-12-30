@@ -61,7 +61,11 @@ export function fresh() {
     auto: false,
     flash: false,
     quality:
-      innerWidth < 800 || globalThis.navigator?.maxTouchPoints > 0 ? 0 : 1,
+      innerWidth < 800 ||
+      globalThis.navigator?.maxTouchPoints > 0 ||
+      globalThis.navigator?.hardwareConcurrency <= 4
+        ? 0
+        : 1,
     fov: 62,
     sensitivity: 1,
     zoom: 7,
@@ -91,7 +95,21 @@ export function read(box: boolean) {
           typeof q[k] === typeof p[k as keyof Save] &&
           (typeof q[k] !== "number" || Number.isFinite(q[k])),
       ) &&
+      Number.isSafeInteger(q.xp) &&
+      q.xp >= 0 &&
+      Number.isSafeInteger(q.cash) &&
+      q.cash >= 0 &&
+      q.dist >= 0 &&
+      q.mud >= 0 &&
+      q.wild >= 0 &&
+      Math.abs(q.x) < 1e12 &&
+      Math.abs(q.z) < 1e12 &&
+      q.hour >= 0 &&
+      q.hour < 24 &&
+      q.fov >= 30 &&
+      q.fov <= 100 &&
       vehicles[q.car] &&
+      (box || level(q) >= vehicles[q.car].level) &&
       weather[q.sky] &&
       Array.isArray(q.badges) &&
       q.seen &&

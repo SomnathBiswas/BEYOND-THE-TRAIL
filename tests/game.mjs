@@ -62,3 +62,57 @@ test("corrupt and legacy saves fall back", () => {
     assert.deepEqual(read(false), fresh());
   }
 });
+test("graphics presets preserve colliders and recycling stays bounded", () => {
+  const land = new Land(42);
+  land.stream(0, 0, 0);
+  const blocks = land.chunks.get("0,0").blocks;
+  assert.ok(blocks.length > 0);
+  for (const quality of [1, 2, 3, 0]) {
+    land.stream(0, 0, quality);
+    assert.deepEqual(land.chunks.get("0,0").blocks, blocks);
+  }
+  for (let i = 1; i <= 12; i++) land.stream(i * 128, 0, 0);
+  assert.equal(land.chunks.size, 9);
+  assert.ok(land.pool.length <= 9);
+});
+test("suspension reacts independently and recovery clears a rollover", () => {
+  const land = new Land(42),
+    drive = new Drive(),
+    p = fresh();
+  land.ground = (x, z) => (x < 0 && z < 0 ? 0.16 : 0);
+  drive.reset(p, land);
+  drive.step(p, land, new Set());
+  assert.ok(drive.travel[0] > drive.travel[1]);
+  drive.roll = 1.25;
+  drive.body.setLinvel({ x: 0, y: 0, z: -8 }, true);
+  drive.step(p, land, new Set());
+  assert.ok(drive.tipped);
+  assert.equal(drive.step(p, land, new Set(["w"])), 0);
+  drive.reset(p, land);
+  assert.equal(drive.tipped, false);
+  assert.equal(drive.roll, 0);
+  drive.world.free();
+});
+test("drivetrain changes traction on wet grass and airtime earns no distance", () => {
+  const land = new Land(42),
+    drive = new Drive(),
+    p = fresh();
+  land.ground = (x) => (x > 0 ? 0.065 : 0);
+  land.path = () => 10;
+  land.biome = () => 0;
+  p.sky = 4;
+  function run(awd, locked) {
+    drive.reset(p, land);
+    drive.fourWheel = awd;
+    drive.locked = locked;
+    for (let i = 0; i < 60; i++) drive.step(p, land, new Set(["w"]));
+    return drive.speed;
+  }
+  const rear = run(false, false),
+    four = run(true, false),
+    locked = run(true, true);
+  assert.ok(rear < four && four < locked);
+  drive.y = 3;
+  assert.equal(drive.step(p, land, new Set(["w"])), 0);
+  drive.world.free();
+});

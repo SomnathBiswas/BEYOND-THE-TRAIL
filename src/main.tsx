@@ -331,7 +331,7 @@ function App() {
             {g.box ? "Sandbox" : "Lv " + level(p)}
           </div>
           <div className="hint">
-            {g.stuck > 100
+            {g.drive.tipped || g.stuck > 100
               ? navigator.maxTouchPoints
                 ? "Stuck? Tap ↺ to recover"
                 : "Stuck? Press R to recover"
@@ -341,7 +341,7 @@ function App() {
                   ? matchMedia("(pointer:coarse)").matches
                     ? "Hold ▲ to drive"
                     : "WASD to drive　 C camera　 Esc pause"
-                  : p.challenge
+                  : p.challenge && g.session < 5000
                     ? "Trek · " + (g.session / 1000).toFixed(1) + " / 5 km"
                     : ""}
           </div>
@@ -588,7 +588,44 @@ function App() {
               {slider("master", "Master")}
               {slider("motor", "Engine")}
               {slider("ambient", "Environment")}
-              {toggle("challenge", "5 km challenge")}
+              <button
+                className="row"
+                onClick={() => {
+                  g.toggleBattery();
+                  update();
+                }}
+              >
+                Battery saver · 30 FPS<b>{g.battery ? "On" : "Off"}</b>
+              </button>
+              {![1, 5].includes(p.car) && (
+                <>
+                  <button
+                    className="row"
+                    onClick={() => {
+                      g.drive.fourWheel = !g.drive.fourWheel;
+                      update();
+                    }}
+                  >
+                    Drive<b>{g.drive.fourWheel ? "4WD" : "Rear wheels"}</b>
+                  </button>
+                  {g.drive.fourWheel && (
+                    <button
+                      className="row"
+                      onClick={() => {
+                        g.drive.locked = !g.drive.locked;
+                        update();
+                      }}
+                    >
+                      Differential<b>{g.drive.locked ? "Locked" : "Open"}</b>
+                    </button>
+                  )}
+                </>
+              )}
+              {g.session < 5000 ? (
+                toggle("challenge", "5 km challenge")
+              ) : (
+                <p>5 km trek finished</p>
+              )}
               <button
                 onClick={() => {
                   if (confirm("Reset this profile permanently?")) g.wipe();

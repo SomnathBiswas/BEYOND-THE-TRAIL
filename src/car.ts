@@ -114,6 +114,7 @@ export function car(p: Save) {
   }
   const gold = 0xffb62f,
     cream = 0xfff1d0;
+  const rider = new T.Group();
   let wheels: T.Group[] = [];
   function wheel(x: number, y: number, z: number) {
     let g = (target = new T.Group()),
@@ -394,6 +395,7 @@ export function car(p: Save) {
     box(c, 0, 0.65, 0, bike ? 0.39 : 0.63, 0.42, 1.51, 0.12, 0.14);
     box(black, 0, 0.91, 0.27, 0.42, 0.15, 0.94);
     for (let a of [-1, 1]) {
+      target = rider;
       tube(0x243547, [a * 0.21, 1.49, -0.04], [a * 0.34, 1.24, -0.27], 0.092);
       tube(cream, [a * 0.34, 1.24, -0.27], [a * 0.38, 1.15, -0.55], 0.074);
       box(black, a * 0.38, 1.15, -0.55, 0.146, 0.135, 0.15, 0, 0.05);
@@ -410,10 +412,12 @@ export function car(p: Save) {
       );
       box(black, a * (bike ? 0.23 : 0.39), 0.8, 0.04, 0.17, 0.64, 0.23, 0.36);
 
+      target = body;
       if (!bike)
         for (let b of [-1, 1])
           box(c, a * 0.55, 0.8, b * 0.72, 0.45, 0.13, 0.88, 0, 0.06);
     }
+    target = rider;
     box(c, 0, 1.29, 0.03, 0.53, 0.65, 0.35, -0.22, 0.12);
     box(0xffecd7, 0, 1.83, -0.09, 0.49, 0.5, 0.54, 0, 0.19);
     box(glass, 0, 1.84, -0.26, 0.51, 0.2, 0.29, 0, 0.08);
@@ -421,6 +425,11 @@ export function car(p: Save) {
     box(c, 0, 1.995, -0.38, 0.51, 0.047, 0.33, 0.13, 0.021);
     box(0x273943, 0, 1.32, 0.222, 0.38, 0.48, 0.17, -0.22, 0.078);
     box(cream, 0, 1.35, 0.31, 0.29, 0.063, 0.022, -0.22);
+    batch(rider);
+    rider.children[0].position.y = -1;
+    rider.position.y = 1;
+    root.add(rider);
+    target = body;
     box(black, 0, 1.15, -0.55, 1, 0.07, 0.07);
     box(0xffffdc, 0, 1, -0.77, 0.22, 0.2, 0.12);
     box(0xff2222, 0, 0.85, 0.77, 0.18, 0.09, 0.09);
@@ -436,5 +445,5 @@ export function car(p: Save) {
     l.position.set(i * 0.8, small ? 0.85 : h + 0.38, small ? 0.83 : L + 0.7);
     body.add(l);
   }
-  return { root, body, wheels, r, L, W, brake };
+  return { root, body, rider, wheels, r, L, W, brake };
 }

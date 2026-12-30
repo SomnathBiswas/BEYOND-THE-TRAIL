@@ -28,3 +28,11 @@ Resource counts stayed bounded over this interval, while sampled heap increased 
 ## Touch layouts
 
 Run python tests/screens.py against the development server. The Chromium touch emulation sweep passed at 320 × 568, 390 × 844 and 820 × 1180 and their landscape rotations. Portrait now requires a rotation prompt with input blocked. The test verifies that rotating during a drive pauses movement and returning to landscape allows Resume. In landscape it checks the main menu, garage action and driving buttons for minimum 44 CSS pixel dimensions, viewport bounds and hit testing. Simultaneous acceleration and steering followed by touch cancellation passed. The separate browser.py regression passed. These checks do not measure sustained performance on physical iPads, phones or Safari.
+
+## Phase 2 retest
+
+All eight Node tests passed. The production build and both browser scripts passed. An extra Chromium check verified that the worker populated 16 neighboring grids, toggling the challenge after 5 km gave no duplicate XP, and the drivetrain and battery controls updated the engine.
+
+The same 640 × 400 Low SwiftShader driving script sampled 32.3, 37.4, 39.7, 38.9, 36.9 and 35.0 FPS over consecutive ten-second windows. At 60 seconds the Jeep had covered 1,559 m. Resolution adjusts during driving and small displays use reduced antialiasing. This comparison measures the overall preset, including those image quality changes.
+
+Nine chunks and 28 renderer geometries stayed loaded throughout the drive. Sampled JS heap rose from 80.0 to 110.2 MB before forced collection. A separate stress check reset the vehicle across 50 successive 128 m chunk positions, forcing Chromium garbage collection every ten positions. Retained JS heap measured 33.6, 34.1, 33.6, 33.7 and 33.7 MB. These measurements exclude GPU memory. Physical device frame rates and long-duration stability remain unverified.

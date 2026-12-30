@@ -13,7 +13,7 @@ export class Engine {
   camera = new T.PerspectiveCamera(60, 1, 0.05, 900);
   renderer = new T.WebGLRenderer({
     canvas: document.querySelector("canvas")!,
-    antialias: true,
+    antialias: !navigator.maxTouchPoints && innerWidth >= 800,
     preserveDrawingBuffer: true,
   });
   effects = new Effects(this.scene);
@@ -40,6 +40,20 @@ export class Engine {
   until = 0;
   refresh = () => {};
   fps = 0;
+  scale = 1;
+  battery = false;
+  nextFrame = 0;
+  loadPreferences() {
+    try {
+      this.battery = localStorage.getItem("trail.battery") === "on";
+    } catch {}
+  }
+  toggleBattery() {
+    this.battery = !this.battery;
+    try {
+      localStorage.setItem("trail.battery", this.battery ? "on" : "off");
+    } catch {}
+  }
   frames = 0;
   stamp = 0;
   last = 0;
@@ -52,6 +66,7 @@ export class Engine {
     "(orientation: portrait) and (any-pointer: coarse), (orientation: portrait) and (max-width: 720px)",
   );
   constructor() {
+    this.loadPreferences();
     const gate = document.getElementById("rotate")!;
     const fullscreen = gate.querySelector("button")!;
     const orientation = screen.orientation as ScreenOrientation & {
@@ -299,7 +314,7 @@ export class Engine {
       if (l.b === 3 && l.name.endsWith("Lookout")) p.seen.high = "yes";
       reward(100, "Discovered · " + l.name);
     }
-    if (p.challenge && this.session >= 5000) {
+    if (p.challenge && this.session >= 5000 && this.session - d < 5000) {
       p.challenge = false;
       reward(150, "Five kilometre trek");
     }
@@ -316,6 +331,11 @@ export class Engine {
       requestAnimationFrame(this.loop);
       return;
     }
+    if (this.battery && now < this.nextFrame - 1) {
+      requestAnimationFrame(this.loop);
+      return;
+    }
+    this.nextFrame = now + 1000 / 30;
     let dt = Math.min(0.15, (now - this.last) / 1000);
     this.last = now;
     let p = this.p,
@@ -325,6 +345,8 @@ export class Engine {
       play = this.page === "play",
       photo = this.page === "photo",
       menu = !this.active || this.page === "garage";
+    const oldX = t.ox,
+      oldZ = t.oz;
     if (play) {
       this.acc += dt;
       while (this.acc >= 1 / 60) {
@@ -332,6 +354,10 @@ export class Engine {
         this.acc -= 1 / 60;
       }
     }
+    this.camera.position.x += oldX - t.ox;
+    this.camera.position.z += oldZ - t.oz;
+    m.rider.rotation.z = -d.steer * clamp(Math.abs(d.speed) / 85, 0, 0.14);
+    m.rider.rotation.x = clamp(-d.spin * 0.003 + d.vy * 0.013, -0.16, 0.1);
     m.brake.color.set(
       this.keys.has("s") || this.keys.has(" ") ? 0xff705c : 0xb62010,
     );
@@ -341,23 +367,12 @@ export class Engine {
     m.root.rotation.set(d.pitch, -p.yaw, d.roll, "YXZ");
     m.body.position.y =
       Math.sin(now * 0.016) * 0.0015 - Math.abs(d.steer) * 0.025;
-    for (let w of m.wheels) {
-      let l = w.position.x,
-        f = -w.position.z,
-        a = Math.sin(p.yaw),
-        c = Math.cos(p.yaw);
-      w.position.y =
-        m.r +
-        clamp(
-          t.ground(p.x + a * f + c * l, p.z - c * f + a * l) -
-            d.y -
-            f * Math.sin(d.pitch) -
-            l * Math.sin(d.roll),
-          -0.16,
-          0.16,
-        );
+    if (d.tipped) pos.y += 1.9 * Math.abs(Math.sin(d.roll / 2));
+    for (const [i, w] of m.wheels.entries()) {
+      const f = -w.position.z;
+      w.position.y = m.r + d.travel[i];
       w.rotation.order = "YXZ";
-      if (play) w.rotation.x -= (d.speed * dt) / m.r;
+      if (play) w.rotation.x -= (d.spin * dt) / m.r;
       w.rotation.y = f > 0 ? -d.steer * 0.43 : 0;
     }
     let cam = this.camera,
@@ -365,7 +380,8 @@ export class Engine {
       height = innerHeight,
       ratio = Math.min(
         devicePixelRatio,
-        [this.page === "garage" ? 1 : 0.65, 1, 1.5, 2][p.quality],
+        [this.page === "garage" ? 1 : 0.65, 1, 1.5, 2][p.quality] *
+          (this.battery ? 0.76 : play ? this.scale : 1),
       );
     if (
       this.renderer.getPixelRatio() !== ratio ||
@@ -461,13 +477,33 @@ export class Engine {
         let diff = t.ground(sample.x + t.ox, sample.z + t.oz) + 0.4 - sample.y;
         if (diff > 0) cam.position.y += (diff * 10) / i;
       }
+      const dx = cam.position.x - aim.x,
+        dz = cam.position.z - aim.z;
+      const length = Math.hypot(dx, dz);
+      if (length > 2)
+        for (const obstacle of d.obstacles) {
+          const q = obstacle.translation(),
+            x = q.x - aim.x,
+            z = q.z - aim.z;
+          const along = (x * dx + z * dz) / length;
+          if (
+            along > 1 &&
+            along < length &&
+            Math.abs(x * dz - z * dx) / length < obstacle.radius() + 0.55
+          )
+            cam.position.y = Math.max(cam.position.y, aim.y + length * 0.85);
+        }
       cam.lookAt(aim);
     }
-    this.effects.update(p, t, d.y, d.speed, play ? dt : 0);
+    this.effects.update(p, t, d.y, Math.abs(d.speed) + d.slip, play ? dt : 0);
     this.renderer.render(this.scene, cam);
     this.frames++;
     if (now - this.stamp > 1000) {
       this.fps = Math.round((this.frames * 1000) / (now - this.stamp));
+      if (play && !this.battery) {
+        if (this.fps < 28) this.scale = Math.max(0.7, this.scale - 0.08);
+        if (this.fps > 48) this.scale = Math.min(1, this.scale + 0.04);
+      }
       this.frames = 0;
       this.stamp = now;
     }

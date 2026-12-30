@@ -1,7 +1,7 @@
 import * as T from "three";
 import { Terrain } from "./terrain.ts";
 import { clamp, mod } from "./data.ts";
-const groundMat = new T.MeshStandardMaterial({
+const groundMat = new T.MeshLambertMaterial({
   flatShading: true,
   vertexColors: true,
 });
@@ -12,9 +12,40 @@ const shapes = [
   new T.DodecahedronGeometry(0.5),
   new T.CylinderGeometry(0.43, 0.5, 1, 7),
 ];
-const greens = [0xa6bb50, 0xe6b743, 0xe69c5e, 0xe4f6ff, 0x68ae49, 0x988865].map(
-  (c) => new T.Color(c),
-);
+import { buildGrid } from "./grid.ts";
+const indices: number[] = [];
+for (let j = 0; j < 64; j++)
+  for (let i = 0; i < 64; i++) {
+    const n = j * 65 + i;
+    indices.push(n, n + 65, n + 1, n + 1, n + 65, n + 66);
+  }
+// Keep all boundary vertices so coarse chunks meet full resolution neighbors.
+const distant: number[] = [];
+for (let row = 0; row < 64; row += 4)
+  for (let col = 0; col < 64; col += 4) {
+    const origin = row * 65 + col,
+      center = origin + 132;
+    for (let step = 0; step < 4; step++) {
+      const left = origin + step * 65,
+        bottom = origin + 260 + step;
+      const right = origin + 264 - step * 65,
+        top = origin + 4 - step;
+      distant.push(
+        center,
+        left,
+        left + 65,
+        center,
+        bottom,
+        bottom + 1,
+        center,
+        right,
+        right - 65,
+        center,
+        top,
+        top - 1,
+      );
+    }
+  }
 type Block = { x: number; z: number; r: number };
 export class Land extends Terrain {
   chunks = new Map<string, { group: T.Group; blocks: Block[] }>();
@@ -22,7 +53,50 @@ export class Land extends Terrain {
   ox = 0;
   oz = 0;
   quality = 1;
+  private pool: T.BufferGeometry[] = [];
+  private worker?: Worker;
+  private grids = new Map<string, ReturnType<typeof buildGrid> | null>();
+  private center = "";
+  constructor(seed: number) {
+    super(seed);
+    if (typeof Worker === "undefined") return;
+    this.worker = new Worker(new URL("./grid.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    this.worker.onmessage = ({ data }) => {
+      if (data.seed === this.seed && this.grids.has(data.key))
+        this.grids.set(data.key, data.grid);
+    };
+    this.worker.onerror = () => {
+      this.worker?.terminate();
+      this.worker = undefined;
+      this.grids.clear();
+    };
+  }
+  private preload(i: number, j: number, radius: number) {
+    if (!this.worker) return;
+    const wanted = new Set<string>();
+    for (let x = i - radius; x <= i + radius; x++)
+      for (let z = j - radius; z <= j + radius; z++) {
+        if (Math.max(Math.abs(x - i), Math.abs(z - j)) !== radius) continue;
+        const key = x + "," + z;
+        wanted.add(key);
+        if (!this.grids.has(key)) {
+          this.grids.set(key, null);
+          this.worker.postMessage({
+            seed: this.seed,
+            key,
+            x: x * 128,
+            z: z * 128,
+          });
+        }
+      }
+    for (const key of this.grids.keys())
+      if (!wanted.has(key)) this.grids.delete(key);
+  }
   clear() {
+    this.center = "";
+    this.grids.clear();
     for (let key of this.chunks.keys()) this.drop(key);
   }
   drop(k: string) {
@@ -30,7 +104,10 @@ export class Land extends Terrain {
     g.removeFromParent();
     g.children.forEach((m) => {
       if (m instanceof T.InstancedMesh) m.dispose();
-      else if (m instanceof T.Mesh) m.geometry.dispose();
+      else if (m instanceof T.Mesh) {
+        if (this.pool.length < 9) this.pool.push(m.geometry);
+        else m.geometry.dispose();
+      }
     });
     this.chunks.delete(k);
   }
@@ -43,6 +120,10 @@ export class Land extends Terrain {
       i = Math.floor(x / 128),
       j = Math.floor(z / 128),
       keep = new Set<string>();
+    const center = [i, j, this.ox, this.oz].join(",");
+    const previous = this.center;
+    if (previous === center) return;
+    this.center = center;
     for (let a = i - radius; a <= i + radius; a++)
       for (let b = j - radius; b <= j + radius; b++) {
         let k = a + "," + b;
@@ -51,44 +132,47 @@ export class Land extends Terrain {
           this.chunks.set(k, this.make(a * 128, b * 128));
         let g = this.chunks.get(k)!.group;
         g.position.set(a * 128 - this.ox, 0, b * 128 - this.oz);
+        const geometry = (g.children[0] as T.Mesh).geometry;
+        const coarse = Math.max(Math.abs(a - i), Math.abs(b - j)) > 1;
+        if (geometry.userData.coarse !== coarse) {
+          const faces = coarse ? distant : indices;
+          geometry.index!.array.set(faces);
+          geometry.index!.needsUpdate = true;
+          geometry.setDrawRange(0, faces.length);
+          geometry.userData.coarse = coarse;
+        }
         g.children.forEach((m, n) => {
           if (n) {
             let dist = Math.hypot(a * 128 + 64 - x, b * 128 + 64 - z);
             m.castShadow = dist < 125;
-            if (n === 3) m.visible = dist < 220;
+            if (n === 3) m.visible = dist < 240;
           }
         });
       }
     for (let k of this.chunks.keys()) if (!keep.has(k)) this.drop(k);
+    this.preload(i, j, radius + 1);
   }
   make(X: number, Z: number) {
     let group = new T.Group(),
-      blocks: Block[] = [],
-      pos: number[] = [],
-      colors: number[] = [],
-      idx: number[] = [];
-    for (let j = 0; j <= 64; j++)
-      for (let i = 0; i <= 64; i++) {
-        let x = X + i * 2,
-          z = Z + j * 2,
-          n = j * 65 + i,
-          d = this.path(x, z),
-          zone = this.zone(x, z),
-          b = Math.floor(zone);
-        let c = greens[mod(b, 6)]
-          .clone()
-          .lerp(greens[mod(b + 1, 6)], clamp((zone - b - 0.32) * 2.8));
-        c.lerp(new T.Color(0x85745b), clamp((d - 13) / 32) * 0.7)
-          .lerp(new T.Color(0xc1854a), clamp(4.8 - d))
-          .multiplyScalar(0.72 + this.rand(x, z) * 0.45);
-        pos.push(i * 2, this.height(x, z), j * 2);
-        colors.push(c.r, c.g, c.b);
-        if (i < 64 && j < 64) idx.push(n, n + 65, n + 1, n + 1, n + 65, n + 66);
-      }
-    let geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    geo.setIndex(idx);
+      blocks: Block[] = [];
+    const { pos, colors } =
+      this.grids.get(X / 128 + "," + Z / 128) ?? buildGrid(this, X, Z);
+    const geo = this.pool.pop() ?? new T.BufferGeometry();
+    if (!geo.index) {
+      geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+      geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+      geo.setIndex(indices);
+    } else {
+      geo.attributes.position.array.set(pos);
+      geo.attributes.color.array.set(colors);
+      geo.attributes.position.needsUpdate =
+        geo.attributes.color.needsUpdate = true;
+      geo.boundingSphere = null;
+    }
+    geo.index!.array.set(indices);
+    geo.index!.needsUpdate = true;
+    geo.userData.coarse = false;
+    geo.setDrawRange(0, indices.length);
     geo.computeVertexNormals();
     let ground = new T.Mesh(geo, groundMat);
     ground.receiveShadow = true;
@@ -121,7 +205,7 @@ export class Land extends Terrain {
         y = this.ground(x, z),
         r = this.rand(X + i, Z - i),
         b = this.biome(x, z);
-      if (Math.hypot(x, z) < 8 || d < 5 || i >= count) {
+      if (Math.hypot(x, z) < 8 || d < 5 || i >= 100) {
         if (i % 2 === 0)
           put(
             2,
