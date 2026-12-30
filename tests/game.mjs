@@ -17,6 +17,13 @@ test("all vehicle exports load with articulated wheels", async () => {
     );
     assert.ok(model.scene.getObjectByName("Wheel1"));
     assert.ok(model.scene.getObjectByName("Body"));
+    if (v.name === "Dirt Bike") {
+      assert.ok(model.scene.getObjectByName("Rider")?.children[0].isMesh);
+      const front = model.scene.getObjectByName("Wheel0");
+      const rear = model.scene.getObjectByName("Wheel1");
+      assert.ok(front.position.z < rear.position.z);
+      assert.notEqual(front.children[0].geometry, rear.children[0].geometry);
+    }
   }
 });
 test("seed repeatability, chunk edges and all six spawn biomes", () => {

@@ -1,3 +1,4 @@
+import { motocross } from "./motocross.ts";
 import { graphics } from "./livery.ts";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -145,7 +146,26 @@ export function car(p: Save) {
         );
       }
       cyl(black, 0, 0, 0, 0.075, 0.15);
-      cyl(silver, 0.055, 0, 0, 0.121, 0.015);
+      if (k === 1) {
+        const x = z < 0 ? 0.072 : -0.094;
+        part(
+          new T.TorusGeometry(0.105, 0.014, 6, 24),
+          silver,
+          x,
+          0,
+          0,
+        ).rotation.y = Math.PI / 2;
+        for (let j = 0; j < 8; j++) {
+          const a = (j * Math.PI) / 4;
+          tube(
+            silver,
+            [x, 0.04 * Math.cos(a), 0.04 * Math.sin(a)],
+            [x, 0.105 * Math.cos(a + 0.21), 0.105 * Math.sin(a + 0.21)],
+            0.009,
+          );
+        }
+        cyl(gold, x, 0, 0, 0.051, 0.016);
+      } else cyl(silver, 0.055, 0, 0, 0.121, 0.015);
     } else {
       cyl(tire, 0, 0, 0, r * 0.966, w);
       for (let a of [-1, 1]) {
@@ -163,19 +183,36 @@ export function car(p: Save) {
           );
       }
     }
-    for (let i = 0; i < 24; i++) {
-      let a = (i * Math.PI) / 12;
-      box(
-        0x292933,
-        0,
-        r * 0.965 * Math.cos(a),
-        r * 0.965 * Math.sin(a),
-        w * 1.06,
-        r * 0.09,
-        r * 0.17,
-        a,
-      );
-    }
+    if (k === 1) {
+      for (let j = 0; j < 30; j++)
+        for (let side = -1; side <= 1; side++) {
+          const a = ((j + (side ? 0.5 : 0)) * Math.PI) / 15,
+            rad = side ? 0.36 : 0.38;
+          box(
+            0x2c3034,
+            0.053 * side,
+            rad * Math.cos(a),
+            rad * Math.sin(a),
+            0.047,
+            0.03,
+            0.045,
+            a,
+          );
+        }
+    } else
+      for (let i = 0; i < 24; i++) {
+        let a = (i * Math.PI) / 12;
+        box(
+          0x292933,
+          0,
+          r * 0.965 * Math.cos(a),
+          r * 0.965 * Math.sin(a),
+          w * 1.06,
+          r * 0.09,
+          r * 0.17,
+          a,
+        );
+      }
     batch(g);
     g.position.set(x, y, z);
     target = body;
@@ -337,6 +374,13 @@ export function car(p: Save) {
       spare.rotation.y = Math.PI / 2;
       root.add(spare);
     }
+  } else if (k === 1) {
+    motocross(body, rider, c);
+    batch(rider);
+    rider.children[0].position.y = -1;
+    rider.position.y = 1;
+    rider.name = "Rider";
+    root.add(rider);
   } else {
     if (bike) {
       box(c, 0, 0.91, -0.79, 0.24, 0.086, 0.68, -0.12, 0.039);
@@ -489,10 +533,14 @@ bool coated=distance(diffuseColor.rgb,basePaint)<.007;
   let brake = new T.MeshBasicMaterial({ color: 0xff2211 });
   for (let i of small ? [0] : [-1, 1]) {
     let l = new T.Mesh(
-      new T.BoxGeometry(small ? 0.18 : 0.22, 0.11, 0.04),
+      new T.BoxGeometry(small ? 0.18 : 0.22, k === 1 ? 0.047 : 0.11, 0.04),
       brake,
     );
-    l.position.set(i * 0.8, small ? 0.85 : h + 0.38, small ? 0.83 : L + 0.7);
+    l.position.set(
+      i * 0.8,
+      k === 1 ? 1.052 : small ? 0.85 : h + 0.38,
+      k === 1 ? 1.015 : small ? 0.83 : L + 0.7,
+    );
     body.add(l);
   }
   return { decal, mud, root, body, rider, wheels, r, L, W, brake };

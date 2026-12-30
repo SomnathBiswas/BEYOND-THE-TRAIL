@@ -10,17 +10,20 @@ globalThis.FileReader = class {
   }
 };
 for (let [i, v] of vehicles.entries()) {
-  let { root, wheels, body } = car({
+  let { root, wheels, body, rider } = car({
     car: i,
     color: "#f36521",
     rack: true,
     spare: true,
   });
   body.name = "Body";
+  if (i === 1)
+    rider.children[0].geometry = mergeVertices(rider.children[0].geometry);
   let tire = mergeVertices(wheels[0].children[0].geometry);
   wheels.forEach((w, j) => {
     w.name = "Wheel" + j;
-    w.children[0].geometry = tire;
+    w.children[0].geometry =
+      i === 1 && j === 1 ? mergeVertices(w.children[0].geometry) : tire;
     w.children[0].material = wheels[0].children[0].material;
   });
   body.children[0].geometry = mergeVertices(body.children[0].geometry);
