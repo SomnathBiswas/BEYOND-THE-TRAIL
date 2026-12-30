@@ -1,3 +1,4 @@
+import { campfire } from "./fire.ts";
 import * as T from "three";
 import type { Land } from "./world";
 import type { Save } from "./data";
@@ -9,12 +10,13 @@ export class Wilderness {
     new T.MeshLambertMaterial(),
     320,
   );
+  flames = campfire();
   fire = new T.PointLight(0xff8033, 0, 10);
   obj = new T.Object3D();
   color = new T.Color();
   time = 0;
   constructor(scene: T.Scene) {
-    scene.add(this.mesh, this.fire);
+    scene.add(this.mesh, this.fire, this.flames);
     this.mesh.frustumCulled = false;
   }
   update(t: Land, p: Save, dt: number) {
@@ -42,7 +44,7 @@ export class Wilderness {
     const region = t.biome(p.x, p.z);
     const centerX = Math.round(p.x / 64),
       centerZ = Math.round(p.z / 64);
-    this.fire.visible = p.quality > 0;
+    this.flames.visible = false;
     this.fire.intensity = 0;
     for (let i = centerX - 1; i <= centerX + 1; i++)
       for (let j = centerZ - 1; j <= centerZ + 1; j++) {
@@ -138,31 +140,35 @@ export class Wilderness {
       z = site.z + 5,
       y = t.ground(x, z);
     if (Math.hypot(p.x - x, p.z - z) < 96) {
-      for (let n = 0; n < 10; n++)
+      for (let n = 0; n < 7; n++) {
+        const a = (n * Math.PI * 2) / 7;
         draw(
-          0x56473d,
-          x + 0.8 * Math.sin(n * 0.628),
-          y + 0.1,
-          z + 0.8 * Math.cos(n * 0.628),
-          0.4,
-          0.25,
-          0.4,
-          0,
-          n,
+          n % 2 ? 0x401e12 : 0x2b1916,
+          x + 0.3 * Math.cos(a),
+          y + 0.32,
+          z - 0.3 * Math.sin(a),
+          0.89,
+          0.16,
+          0.17,
+          -0.65,
+          a,
         );
-      for (let n = 0; n < 6; n++)
-        draw(
-          n % 2 ? 0xff6a15 : 0xffcb45,
-          x + 0.24 * Math.cos(n),
-          y + 0.38,
-          z + 0.24 * Math.sin(n),
-          0.26,
-          0.78 + 0.38 * Math.sin(time * 9 + n),
-          0.22,
-          0.26 * Math.sin(n + time),
-        );
-      this.fire.position.set(x - t.ox, y + 1, z - t.oz);
-      this.fire.intensity = (night ? 18 : 4) + Math.sin(time * 8) * 2;
+      }
+      this.flames.visible = true;
+      this.flames.position.set(x - t.ox, y + 0.21, z - t.oz);
+      this.flames.material.uniforms.clock.value = time;
+      this.flames.material.uniforms.wind.value = p.wind;
+      this.fire.position.set(
+        x - t.ox + 0.08 * Math.sin(time * 5),
+        y + 1,
+        z - t.oz,
+      );
+      this.fire.intensity =
+        (night ? 34 : 12) *
+        (1 +
+          0.1 * Math.sin(time * 9) +
+          0.07 * Math.sin(time * 16.7) +
+          0.05 * Math.sin(time * 23));
     }
     this.mesh.count = count;
     this.mesh.instanceMatrix.needsUpdate = true;

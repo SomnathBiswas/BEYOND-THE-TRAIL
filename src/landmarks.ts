@@ -62,7 +62,7 @@ export function landmarks(
       for (let n = -3; n <= 3; n++) {
         const h = 12 + 4 * t.rand(n + i, j);
         place(
-          2,
+          5,
           0x64645c,
           falls + n * 2,
           5,
@@ -95,13 +95,13 @@ export function landmarks(
       for (let n = 0; n < 4; n++) {
         const cz = z + 4 - n * 3;
         for (const side of [-1, 1]) {
-          place(2, 0x545255, x + side * 6, 5.5, cz, 6, 12, 6, n * 0.67);
+          place(5, 0x545255, x + side * 6, 5.5, cz, 6, 12, 6, n * 0.67);
           blocks.push({ x: x + side * 6, z: cz, r: 2.9 });
           place(1, 0xb6ac95, x + side * 2.75, 6.2, cz, 0.9, 2.6);
         }
-        place(2, 0x777366, x, 12, cz, 16, 5, 7, n * 0.08);
+        place(5, 0x777366, x, 12, cz, 16, 5, 7, n * 0.08);
       }
-      place(2, 0x464141, x, 6, z - 7, 13, 13, 5);
+      place(5, 0x464141, x, 6, z - 7, 13, 13, 5);
       for (let k = -1; k <= 1; k++) {
         blocks.push({ x: x + k * 3, z: z - 7, r: 2.4 });
         place(1, 0x76dfcd, x + k, 6.25, z - 3, 0.8, 2.8, 1, 0, 0.26 * k);
@@ -116,12 +116,12 @@ export function landmarks(
         const rock = t.biome(cx, cz) === 2 ? 0xab5534 : 0x706b62;
         for (const side of [-1, 1]) {
           const wall = cx + side * 7.5;
-          place(2, rock, wall, cy + 1, cz, 7.6, 14, 7, n * 0.52);
+          place(5, rock, wall, cy + 1, cz, 7.6, 14, 7, n * 0.52);
           blocks.push({ x: wall, z: cz, r: 3.55 });
           if (n % 2 === 0)
             place(0, 0xffbb55, cx + side * 3.96, cy + 1.8, cz, 0.23, 0.52, 0.3);
         }
-        place(2, rock, cx, cy + 7.8, cz, 16, 6.5, 7, 0, n * 0.015);
+        place(5, rock, cx, cy + 7.8, cz, 16, 6.5, 7, 0, n * 0.015);
       }
     }
   }

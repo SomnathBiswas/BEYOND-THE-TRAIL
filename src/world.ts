@@ -1,3 +1,4 @@
+import { crag, stone, plant } from "./nature.ts";
 import * as T from "three";
 import { Terrain } from "./terrain.ts";
 import { clamp, mod } from "./data.ts";
@@ -36,6 +37,11 @@ foliage.onBeforeCompile = (shader) => {
  transformed.x+=.044*(position.y+.5)*sin(gust+instanceMatrix[3].x*.8+instanceMatrix[3].z*.3);`,
     );
 };
+const needles = new T.MeshLambertMaterial({
+  side: T.DoubleSide,
+  vertexColors: true,
+});
+needles.onBeforeCompile = foliage.onBeforeCompile;
 const shared = new T.MeshLambertMaterial({ flatShading: true });
 const shapes = [
   new T.BoxGeometry(),
@@ -43,6 +49,10 @@ const shapes = [
   new T.DodecahedronGeometry(0.5),
   new T.CylinderGeometry(0.43, 0.5, 1, 7),
   new T.BoxGeometry(),
+  crag,
+  plant("pine"),
+  plant("grass"),
+  plant("crown"),
 ];
 import { buildGrid } from "./grid.ts";
 const indices: number[] = [];
@@ -82,6 +92,51 @@ type Block = { x: number; z: number; r: number };
 export class Land extends Terrain {
   chunks = new Map<string, { group: T.Group; blocks: Block[] }>();
   root = new T.Group();
+  private meadow = new T.InstancedMesh(shapes[7], needles, 512);
+  private patchKey = "";
+  private grass(x: number, z: number, q: number) {
+    const cx = Math.round(x / 6),
+      cz = Math.round(z / 6);
+    const key = [cx, cz, q, this.seed, this.ox, this.oz].join("/");
+    if (key === this.patchKey) return;
+    this.patchKey = key;
+    const patch = this.meadow,
+      obj = new T.Object3D(),
+      color = new T.Color();
+    let count = 0;
+    const radius = Math.min(5, 3 + q);
+    for (let i = cx - radius; i <= cx + radius; i++)
+      for (let j = cz - radius; j <= cz + radius; j++) {
+        const px = i * 6 + this.rand(i, j) * 5,
+          pz = j * 6 + this.rand(j, i) * 5;
+        const b = this.biome(px, pz);
+        if (b === 2 || b === 3 || Math.abs(this.channel(px, pz)) < 9) continue;
+        for (let k = 0; k < 4; k++) {
+          const xx = px + 1.6 * Math.sin(i + k * 12.3 + j * 7),
+            zz = pz + 1.2 * Math.cos(j + k * 7.4 + i * 2);
+          if (this.path(xx, zz) < 3.45) continue;
+          const r = this.rand(i * 4 + k, j);
+          obj.position.set(
+            xx - this.ox,
+            this.ground(xx, zz) - 0.02,
+            zz - this.oz,
+          );
+          obj.rotation.y = r * 13;
+          obj.scale.set(1.2 + r, 0.34 + r * 0.49, 1.16 + r);
+          obj.updateMatrix();
+          patch.setMatrixAt(count, obj.matrix);
+          patch.setColorAt(
+            count++,
+            color.set(b === 1 ? 0xdbad55 : r > 0.55 ? 0x93ab46 : 0x617d2d),
+          );
+        }
+      }
+    patch.count = count;
+    patch.instanceMatrix.needsUpdate = true;
+    if (patch.instanceColor) patch.instanceColor.needsUpdate = true;
+    patch.frustumCulled = false;
+    if (!patch.parent) this.root.add(patch);
+  }
   ox = 0;
   oz = 0;
   quality = 1;
@@ -158,6 +213,7 @@ export class Land extends Terrain {
       this.clear();
       this.quality = q;
     }
+    this.grass(x, z, q);
     let radius = [1, 2, 2, 3][q],
       i = Math.floor(x / 128),
       j = Math.floor(z / 128),
@@ -176,6 +232,9 @@ export class Land extends Terrain {
         g.position.set(a * 128 - this.ox, 0, b * 128 - this.oz);
         const geometry = (g.children[0] as T.Mesh).geometry;
         const coarse = Math.max(Math.abs(a - i), Math.abs(b - j)) > 1;
+        for (const child of g.children)
+          if (child instanceof T.InstancedMesh && child.geometry === shapes[7])
+            child.visible = !coarse;
         if (geometry.userData.coarse !== coarse) {
           const faces = coarse ? distant : indices;
           geometry.index!.array.set(faces);
@@ -263,7 +322,17 @@ export class Land extends Terrain {
       const shoulder = Math.abs(this.riverOffset(z) + 144) < 58 ? 14 : 5;
       if (Math.hypot(x, z) < 8 || d < shoulder || i >= 100) {
         if (i % 3 === 0 && d > 5 && b !== 2 && b !== 3)
-          put(1, b === 1 ? 0xffd864 : 0x83a639, x, y + 0.18, z, 0.32, 0.62);
+          put(
+            7,
+            b === 1 ? 0xd5ac56 : r > 0.5 ? 0x849c3b : 0x638236,
+            x,
+            y,
+            z,
+            1.3 + r,
+            0.35 + r * 0.47,
+            1.2,
+            r * 7,
+          );
         else if (i % 2 === 0)
           put(
             2,
@@ -287,7 +356,7 @@ export class Land extends Terrain {
       if (r < 0.22 || b === 5 || (b === 2 && r > 0.64)) {
         let s = 0.6 + r * 4;
         put(
-          2,
+          5,
           b === 2 ? 0xbc5730 : 0x797573,
           x,
           y,
@@ -304,35 +373,33 @@ export class Land extends Terrain {
         put(3, 0x589055, x + 0.7, y + 1.4, z, 0.32, 1);
         blocks.push({ x, z, r: 0.3 });
       } else if (b === 1 && r < 0.85) {
-        put(1, 0xf5cf55, x, y, z, 1, 1);
+        put(7, 0xd9b456, x, y, z, 1.8, 0.85, 1.5, r * 7);
       } else {
         blocks.push({ x, z, r: 0.42 });
         put(3, 0x644126, x, y + h * 0.19, z, 0.06 * h, h * 0.66);
-        if (b === 4 || b === 1)
-          put(
-            2,
-            b === 1 ? 0xef9029 : 0x368b44,
-            x,
-            y + h * 0.6,
-            z,
-            h * 0.56,
-            h * 0.53,
-          );
-        else
-          for (let k = 0; k < 3; k++)
-            put(
-              1,
-              b === 3
-                ? 0xe6f5fc
-                : (r > 0.84
-                    ? [0x997226, 0xcf9025, 0xffba35]
-                    : [0x124f42, 0x216849, 0x468438])[k],
-              x,
-              y + h * (0.39 + k * 0.19),
-              z,
-              h * (0.58 - 0.105 * k),
-              h * 0.49,
-            );
+        const broad = b === 4 || b === 1;
+        const width = h * (broad ? 0.64 : 0.48);
+        put(
+          broad ? 8 : 6,
+          b === 1
+            ? 0xef9029
+            : b === 3
+              ? 0xd5e6e8
+              : b === 4
+                ? 0x519544
+                : r > 0.84
+                  ? 0xca892c
+                  : r > 0.54
+                    ? 0x397545
+                    : 0x246449,
+          x,
+          y + (broad ? h * 0.23 : 0),
+          z,
+          width,
+          broad ? h * 0.72 : h,
+          width,
+          r * 26,
+        );
       }
     }
     for (let i = Math.round(X / 256) - 1; i <= Math.round(X / 256) + 1; i++)
@@ -341,6 +408,22 @@ export class Land extends Terrain {
         if (x < X || x >= X + 128 || z < Z || z >= Z + 128) continue;
         let y = this.ground(x, z);
         blocks.push({ x, z, r: 3.5 });
+        for (let n = 0; n < 14; n++) {
+          const a = (n * Math.PI) / 7,
+            xx = x - 5 + 0.82 * Math.sin(a),
+            zz = z + 5 + 0.82 * Math.cos(a);
+          put(
+            5,
+            n % 2 ? 0x70655e : 0x575458,
+            xx,
+            this.ground(xx, zz) + 0.1,
+            zz,
+            0.41,
+            0.33 + 0.12 * this.rand(n, i),
+            0.38,
+            a,
+          );
+        }
         if (name.endsWith("Lodge")) {
           for (const side of [-1, 1]) {
             const xx = x + 9,
@@ -397,7 +480,7 @@ export class Land extends Terrain {
       if (!batch.length) return;
       let m = new T.InstancedMesh(
         shapes[i],
-        i === 4 ? water : i === 1 ? foliage : shared,
+        i === 4 ? water : i === 5 ? stone : i >= 6 ? needles : shared,
         batch.length,
       );
       batch.forEach(([mat, c], j) => {

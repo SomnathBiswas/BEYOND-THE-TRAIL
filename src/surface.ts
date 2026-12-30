@@ -30,7 +30,7 @@ for (let y = 0; y < 256; y++)
     pixels[i + 2] = 255 * noise(x, y, 4);
     pixels[i + 3] = 255;
   }
-const grain = new T.DataTexture(pixels, 256, 256);
+export const grain = new T.DataTexture(pixels, 256, 256);
 grain.wrapS = grain.wrapT = T.RepeatWrapping;
 grain.generateMipmaps = true;
 grain.minFilter = T.LinearMipmapLinearFilter;
