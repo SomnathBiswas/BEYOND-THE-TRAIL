@@ -17,6 +17,41 @@ export const weather = [
   "Snowfall",
   "Sandstorm",
 ];
+export const paintColors = {
+  Orange: "#f36521",
+  Yellow: "#e8bc32",
+  Mint: "#b9d6be",
+  Blue: "#2365d8",
+  Green: "#86c837",
+  Red: "#d52634",
+  White: "#eee9db",
+  Grey: "#65696e",
+  Black: "#141519",
+  Pink: "#fa74ad",
+  Violet: "#8646d7",
+};
+type Paint = keyof typeof paintColors;
+const standard: Paint[] = [
+  "Orange",
+  "Yellow",
+  "Mint",
+  "Blue",
+  "Green",
+  "Red",
+  "White",
+  "Grey",
+  "Black",
+];
+const palettes: Paint[][] = [
+  [...standard, "Pink"],
+  ["Orange", "Yellow", "Mint", "Green", "Red", "Grey"],
+  ["Green", "Red", "White", "Black", "Mint"],
+  [...standard, "Violet"],
+  standard,
+  standard,
+  standard,
+  ["Black", "Grey", "Red"],
+];
 export const vehicles = [
   "Jeep",
   "Dirt Bike",
@@ -25,19 +60,32 @@ export const vehicles = [
   "Buggy",
   "Adventure Bike",
   "Monster Truck",
-  "Trail Crawler",
+  "Crawler Concept",
 ].map((name, i) => ({
   name,
+  paints: palettes[i],
   level: [1, 1, 2, 3, 5, 7, 10, 12][i],
   speed: [27, 36, 29, 31, 42, 38, 30, 24][i],
   accel: [8, 12, 10, 7, 13, 10, 9, 9][i],
-  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6, 2.1][i],
+  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6, 2.65][i],
   grip: [9, 6, 7, 8, 6, 7, 8, 11][i],
   clearance: [34, 30, 25, 28, 24, 32, 70, 52][i],
   traction: [95, 78, 81, 85, 83, 76, 99, 100][i],
   mass: [1600, 140, 380, 2200, 800, 220, 4000, 3100][i],
   spring: [19, 26, 22, 16, 21, 24, 14, 18][i],
 }));
+export function normalizePaint(p: Save) {
+  const options = vehicles[p.car].paints;
+  const legacy: Record<string, Paint> = {
+    "#257181": "Blue",
+    "#b32a35": "Red",
+    "#3f4247": "Grey",
+  };
+  const old = legacy[p.color];
+  if (old) p.color = paintColors[old];
+  if (!options.some((name) => paintColors[name] === p.color))
+    p.color = paintColors[options[0]];
+}
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const mod = (v: number, n: number) => ((v % n) + n) % n;
 export function fresh() {
@@ -125,8 +173,10 @@ export function read(box: boolean) {
       Array.isArray(q.badges) &&
       q.seen &&
       [0, 1, 2, 3].includes(q.quality)
-    )
+    ) {
+      normalizePaint(q);
       return q as Save;
+    }
   } catch {}
   return p;
 }

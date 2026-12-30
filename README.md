@@ -20,10 +20,13 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | --- | --- |
 | WASD or arrow keys | Accelerate, brake, reverse and turn |
 | Space | Handbrake |
+| W / S in air | Nose up / down on Dirt Bike, Adventure Bike, ATV and Monster Truck |
 | C / drag | Cycle views / orbit |
 | R / B / H or L | Recover on trail / horn / headlights |
 | M | Expand or close map. Tap the expanded map to add or clear a pin |
 | P / Esc | Photo mode / pause or return |
+
+Off-road, forward acceleration and top speed drop to 25% of road values. Excess speed tapers off over up to two seconds. Bridges retain road performance.
 
 Touch controls appear on coarse pointers and narrow screens. Hold the arrows to drive and P to brake. Landscape is required on phones and tablets. Turning upright pauses gameplay. Rotate back and tap Resume. In photo mode drag the scenery and choose Capture photo for a PNG without the interface.
 

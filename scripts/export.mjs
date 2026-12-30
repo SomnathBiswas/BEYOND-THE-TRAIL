@@ -2,7 +2,7 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { writeFile } from "node:fs/promises";
 import { car } from "../src/car.ts";
-import { vehicles } from "../src/data.ts";
+import { vehicles, paintColors } from "../src/data.ts";
 globalThis.FileReader = class {
   async readAsArrayBuffer(blob) {
     this.result = await blob.arrayBuffer();
@@ -12,7 +12,7 @@ globalThis.FileReader = class {
 for (let [i, v] of vehicles.entries()) {
   let { root, wheels, body, rider } = car({
     car: i,
-    color: i === 7 ? "#86c837" : "#f36521",
+    color: paintColors[v.paints[0]],
     rack: true,
     spare: true,
   });

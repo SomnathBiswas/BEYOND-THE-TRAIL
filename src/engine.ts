@@ -11,7 +11,16 @@ import { car } from "./car";
 import { Sound } from "./audio";
 import { Drive } from "./drive";
 import { Sky } from "./sky";
-import { read, fresh, vehicles, regions, awards, clamp, mod } from "./data";
+import {
+  normalizePaint,
+  read,
+  fresh,
+  vehicles,
+  regions,
+  awards,
+  clamp,
+  mod,
+} from "./data";
 export class Engine {
   optics = new Optics();
   scene = new T.Scene();
@@ -196,6 +205,7 @@ export class Engine {
     this.land.stream(this.p.x, this.p.z, this.p.quality);
   }
   change() {
+    normalizePaint(this.p);
     this.scene.remove(this.model.root);
     this.model.decal?.dispose();
     this.model.root.traverse((o) => {

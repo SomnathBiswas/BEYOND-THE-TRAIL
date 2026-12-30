@@ -5,7 +5,13 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import R from "@dimforge/rapier3d-compat";
 import { Drive } from "../src/drive.ts";
 import { Land } from "../src/world.ts";
-import { fresh, read, vehicles } from "../src/data.ts";
+import {
+  fresh,
+  read,
+  vehicles,
+  normalizePaint,
+  paintColors,
+} from "../src/data.ts";
 globalThis.innerWidth = 700;
 await R.init();
 test("all vehicle exports load with articulated wheels", async () => {
@@ -17,13 +23,13 @@ test("all vehicle exports load with articulated wheels", async () => {
     );
     assert.ok(model.scene.getObjectByName("Wheel1"));
     assert.ok(model.scene.getObjectByName("Body"));
-    if (["Jeep", "Buggy", "Trail Crawler"].includes(v.name))
+    if (["Jeep", "Buggy", "Crawler Concept"].includes(v.name))
       assert.ok(
         model.scene.getObjectByName("Driver")?.getObjectByName("Helmet"),
       );
     if (v.name === "Pickup Truck")
       assert.ok(model.scene.getObjectByName("Wheel5"));
-    if (v.name === "Trail Crawler")
+    if (v.name === "Crawler Concept")
       assert.ok(model.scene.getObjectByName("Tracks")?.count > 100);
     if (["Dirt Bike", "Adventure Bike", "ATV"].includes(v.name)) {
       assert.ok(model.scene.getObjectByName("Rider")?.children[0].isMesh);
@@ -242,10 +248,10 @@ test("crawler belts advance independently and reverse", async () => {
   assert.equal(z(right), start);
 });
 
-test("all vehicles retain momentum off-road through 40 degrees and slow above it", () => {
+test("all vehicles retain road momentum through 40 degrees and slow above it", () => {
   const land = new Land(42),
     drive = new Drive();
-  land.path = () => 12;
+  land.path = () => 0;
   for (const [car, v] of vehicles.entries()) {
     const p = { ...fresh(), car };
     for (const angle of [0, 40, 41, -45]) {
@@ -262,7 +268,7 @@ test("all vehicles retain momentum off-road through 40 degrees and slow above it
   }
   drive.world.free();
 });
-test("coasting across the road edge preserves speed and Space applies 40% of old damping", () => {
+test("coasting across the road edge gradually sheds speed and Space applies 40% of old damping", () => {
   const land = new Land(42),
     drive = new Drive(),
     p = fresh();
@@ -273,9 +279,74 @@ test("coasting across the road edge preserves speed and Space applies 40% of old
   drive.body.setLinvel({ x: 0, y: 0, z: -15 }, true);
   for (let frame = 0; frame < 60; frame++) drive.step(p, land, new Set());
   assert.ok(p.z < -4);
-  assert.equal(drive.speed, 15);
+  assert.ok(drive.speed < 15 && drive.speed > vehicles[0].speed * 0.25);
+  const before = drive.speed;
   drive.step(p, land, new Set([" "]));
-  assert.equal(drive.speed, 14.5);
+  assert.ok(
+    Math.abs(
+      drive.speed - (before - (vehicles[0].speed * 0.375) / 60) * (1 - 2 / 60),
+    ) < 1e-5,
+  );
   assert.equal(drive.spin, drive.speed);
   drive.world.free();
+});
+
+test("garage enforces restricted paints and migrates existing selections", () => {
+  assert.deepEqual(vehicles[7].paints, ["Black", "Grey", "Red"]);
+  for (const [car, removed] of [
+    [1, ["Black", "White", "Blue"]],
+    [2, ["Orange", "Yellow", "Grey", "Blue"]],
+    [7, ["Green"]],
+  ]) {
+    for (const name of removed) {
+      const p = { ...fresh(), car, color: paintColors[name] };
+      normalizePaint(p);
+      assert.notEqual(p.color, paintColors[name]);
+      assert.ok(vehicles[car].paints.some((n) => paintColors[n] === p.color));
+    }
+  }
+});
+test("forward performance drops to one quarter off-road and returns on road", () => {
+  const land = new Land(42),
+    d = new Drive(),
+    gas = new Set(["w"]);
+  land.ground = () => 0;
+  land.biome = () => 0;
+  land.surface = () => "dry";
+  let off = true;
+  land.path = () => (off ? 8 : 0);
+  for (const [car, v] of vehicles.entries()) {
+    const p = { ...fresh(), car };
+    off = true;
+    d.reset(p, land);
+    d.step(p, land, gas);
+    assert.ok(d.speed > 0 && d.speed <= (v.accel * 0.25) / 60 + 1e-6);
+    d.body.setLinvel({ x: 0, y: 0, z: -v.speed }, true);
+    for (let i = 0; i < 130; i++) d.step(p, land, gas);
+    assert.equal(d.speed, v.speed * 0.25);
+    off = false;
+    d.step(p, land, gas);
+    assert.ok(d.speed > v.speed * 0.25);
+  }
+  d.world.free();
+});
+test("airborne pitch changes only on stunt vehicles without changing flight path", () => {
+  const land = new Land(42),
+    d = new Drive();
+  land.ground = () => 0;
+  for (const car of vehicles.keys()) {
+    const p = { ...fresh(), car };
+    for (const key of ["w", "s"]) {
+      d.reset(p, land);
+      d.y = 5;
+      d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
+      for (let i = 0; i < 12; i++) d.step(p, land, new Set([key]));
+      assert.equal(
+        Math.sign(d.pitch),
+        [1, 2, 5, 6].includes(car) ? (key === "w" ? 1 : -1) : 0,
+      );
+      assert.equal(d.speed, 10);
+    }
+  }
+  d.world.free();
 });

@@ -7,6 +7,7 @@ import {
   regions,
   weather,
   vehicles,
+  paintColors,
   mod,
   awards,
   type Save,
@@ -479,28 +480,35 @@ function App() {
                     },
                   )}
                   <div className="colors">
-                    {[
-                      "#f36521",
-                      "#e8bc32",
-                      "#b9d6be",
-                      "#257181",
-                      "#86c837",
-                      "#b32a35",
-                      "#eee9db",
-                      "#3f4247",
-                    ].map((c) => (
-                      <button
-                        aria-label={c}
-                        key={c}
-                        style={{ background: c }}
-                        onClick={() => {
-                          p.color = c;
-                          g.change();
-                        }}
-                      >
-                        {p.color === c && <Check />}
-                      </button>
-                    ))}
+                    {v.paints.map((name) => {
+                      const c = paintColors[name];
+                      return (
+                        <button
+                          key={name}
+                          aria-label={name}
+                          title={name}
+                          aria-pressed={p.color === c}
+                          style={{
+                            background: c,
+                            color: [
+                              "White",
+                              "Yellow",
+                              "Green",
+                              "Mint",
+                              "Pink",
+                            ].includes(name)
+                              ? "#15191d"
+                              : "white",
+                          }}
+                          onClick={() => {
+                            p.color = c;
+                            g.change();
+                          }}
+                        >
+                          {p.color === c && <Check />}
+                        </button>
+                      );
+                    })}
                   </div>
                   {[0, 3, 6].includes(p.car) &&
                     toggle(
@@ -687,6 +695,8 @@ function App() {
               </p>
               <p>
                 WASD / arrows　Drive
+                <br />
+                In air　W / S to pitch up / down on bikes, ATV and Monster Truck
                 <br />
                 Space　Handbrake
                 <br />

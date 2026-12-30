@@ -214,6 +214,7 @@ p {
   padding: 6px;
 }
 .colors {
+  flex-wrap: wrap;
   gap: 6px;
 }
 .colors button {
