@@ -1,3 +1,4 @@
+import { reflectRiver } from "./river.ts";
 import { Optics } from "./optics";
 import { Tracks } from "./tracks";
 import { Wilderness } from "./wilderness";
@@ -549,6 +550,15 @@ export class Engine {
     }
     this.effects.update(p, t, d.y, Math.abs(d.speed) + d.slip, play ? dt : 0);
     this.sky.reflect(this.renderer, this.scene, p);
+    reflectRiver(
+      this.renderer,
+      this.scene,
+      cam,
+      Math.abs(t.riverOffset(cam.position.z + t.oz)),
+      p.quality,
+      this.battery,
+      this.sky.drops,
+    );
     this.optics.render(
       this.renderer,
       this.scene,

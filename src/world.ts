@@ -4,8 +4,8 @@ import { Terrain } from "./terrain.ts";
 import { clamp, mod } from "./data.ts";
 import { groundMat, moisture } from "./surface.ts";
 import { landmarks } from "./landmarks.ts";
-const flow = { value: 0 },
-  gust = { value: 0 };
+import { flow, padShape, pads, river } from "./river.ts";
+const gust = { value: 0 };
 const water = new T.MeshLambertMaterial({ flatShading: true });
 water.onBeforeCompile = (shader) => {
   shader.uniforms.flow = flow;
@@ -53,6 +53,8 @@ const shapes = [
   plant("pine"),
   plant("grass"),
   plant("crown"),
+  new T.PlaneGeometry().rotateX(-Math.PI / 2),
+  padShape,
 ];
 import { buildGrid } from "./grid.ts";
 const indices: number[] = [];
@@ -151,7 +153,7 @@ export class Land extends Terrain {
       rain ? 0.95 : 0.22,
       dt,
     );
-    flow.value += dt;
+    flow.value += dt / 5;
     gust.value += dt * wind * 1.7;
   }
   constructor(seed: number) {
@@ -480,7 +482,17 @@ export class Land extends Terrain {
       if (!batch.length) return;
       let m = new T.InstancedMesh(
         shapes[i],
-        i === 4 ? water : i === 5 ? stone : i >= 6 ? needles : shared,
+        i === 9
+          ? river
+          : i === 10
+            ? pads
+            : i === 4
+              ? water
+              : i === 5
+                ? stone
+                : i >= 6
+                  ? needles
+                  : shared,
         batch.length,
       );
       batch.forEach(([mat, c], j) => {

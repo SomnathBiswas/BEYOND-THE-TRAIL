@@ -164,3 +164,27 @@ test("a shallow ford slows the Jeep and remains traversable", () => {
     drive.world.free();
   }
 });
+
+test("river clock advances at one fifth speed and pads stay off the bridge", async () => {
+  const { flow } = await import("../src/river.ts");
+  const { landmarks } = await import("../src/landmarks.ts");
+  const land = new Land(42);
+  const start = flow.value;
+  for (let frame = 0; frame < 60; frame++) land.animate(1 / 60, 1, 0);
+  assert.ok(Math.abs(flow.value - start - 0.2) < 1e-8);
+  let count = 0;
+  for (const x0 of [-128, 0])
+    landmarks(
+      land,
+      x0,
+      -128,
+      (kind, color, x, y, z) => {
+        if (kind !== 10) return;
+        count++;
+        assert.equal(land.surface(x, z), "water");
+        assert.ok(land.ground(x, z) < 5 && y > 5);
+      },
+      [],
+    );
+  assert.ok(count > 0);
+});
