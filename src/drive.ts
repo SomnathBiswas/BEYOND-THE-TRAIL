@@ -134,7 +134,11 @@ export class Drive {
     const grip =
       v.grip * surface * (p.sky === 7 ? 0.72 : 1) * (brake ? 0.18 : 1);
     const contact = this.y <= t.ground(x, z) + 0.14;
-    this.steer += (turn - this.steer) * (p.car === 7 ? 0.21 : 0.13);
+    this.steer += (turn - this.steer) * (p.car === 7 ? 0.29 : 0.13);
+    if (!contact && turn) {
+      // Rotate the vehicle in flight without redirecting its momentum.
+      p.yaw += clamp(turn, -1, 1) * dt * (bike ? 1.45 : 0.88);
+    }
     if (contact)
       p.yaw +=
         (this.steer *
@@ -203,7 +207,7 @@ export class Drive {
     const power = clamp(traction * load);
     this.slip = Math.abs(lat) + Math.abs(gas) * (1 - power) * 6;
     if (grounded) {
-      const factor = off && patch !== "wood" ? 0.25 : 1;
+      const factor = off && patch !== "wood" ? 0.8 : 1;
       const top = v.speed * factor;
       const braking = gas * s < 0;
       const force =
@@ -214,7 +218,7 @@ export class Drive {
         s = Math.max(0, s - slope * 8 * dt);
       } else {
         // Bleed excess road speed over two seconds. Braking still takes priority.
-        const ceiling = Math.max(top, s - v.speed * 0.375 * dt);
+        const ceiling = Math.max(top, s - v.speed * 0.1 * dt);
         s = clamp(s + force * dt, -8, ceiling);
       }
       // Retain 40% of the original 5/s handbrake damping.
@@ -232,7 +236,11 @@ export class Drive {
     } else if (bike || p.car === 2 || p.car === 6) {
       // Change attitude without changing the ballistic trajectory.
       const pitchInput = brake ? -1 : clamp(gas, -1, 1);
-      this.pitch = clamp(this.pitch + pitchInput * dt * 1.85, -1.22, 1.22);
+      this.pitch = clamp(
+        this.pitch + pitchInput * dt * (bike ? 2.6 : 1.85),
+        -1.22,
+        1.22,
+      );
     }
     this.spin = s + (brake ? 0 : gas * (1 - power) * 9);
     this.body.setLinvel(

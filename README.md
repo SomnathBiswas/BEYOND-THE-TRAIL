@@ -1,6 +1,6 @@
-# Beyond the Trail
+# RallyGon
 
-An endless single-player off-road game for WebGL2 browsers. Open Game modes and choose Free Roam to start or continue a journey. Choose a seed, region, vehicle and weather, then press Drive. Turn on Sandbox to try the entire garage with separate local progress.
+An endless single-player off-road game for WebGL2 browsers. Open Game modes and choose Free Roam to start or continue a journey. Choose a seed, region, vehicle and weather, then press Drive. All vehicles are free from the start. Sandbox keeps separate local progress. Motion blur is optional in Settings and disabled in battery saver.
 
 ## Game modes
 
@@ -35,7 +35,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 | M | Expand or close map. Tap the expanded map to add or clear a pin |
 | P / Esc | Photo mode / pause or return |
 
-Off-road, forward acceleration and top speed drop to 25% of road values. Excess speed tapers off over up to two seconds. Bridges retain road performance.
+Off-road, forward acceleration and top speed drop to 80% of road values. Excess speed tapers off over up to two seconds. Bridges retain road performance.
 
 Touch controls appear on coarse pointers and narrow screens. Hold the arrows to drive and P to brake. Landscape is required on phones and tablets. Turning upright pauses gameplay. Rotate back and tap Resume. In photo mode drag the scenery and choose Capture photo for a PNG without the interface.
 

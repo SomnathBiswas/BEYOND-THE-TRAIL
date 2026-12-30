@@ -41,8 +41,8 @@ export function trackBelts(root: T.Group) {
   belt.name = "Tracks";
   belt.castShadow = true;
   root.add(belt);
-  const matrix = new T.Matrix4(),
-    offset = [0, 0];
+  const matrix = new T.Matrix4();
+  const phases = new WeakMap<T.InstancedMesh, number[]>();
   // Cache path poses so the simulation only copies matrices.
   const poses = Array.from({ length: count * 32 }, (_, i) => {
     const u = i / (count * 32),
@@ -52,7 +52,16 @@ export function trackBelts(root: T.Group) {
       .makeRotationX(-Math.atan2(t.y, t.x))
       .setPosition(0, p.y, p.x);
   });
-  function update(distance: number, steer: number) {
+  function update(
+    distance: number,
+    steer: number,
+    target: T.InstancedMesh = belt,
+  ) {
+    let offset = phases.get(target);
+    if (!offset) {
+      offset = [0, 0];
+      phases.set(target, offset);
+    }
     for (let j = 0; j < 2; j++) {
       const side = j * 2 - 1;
       offset[j] =
@@ -62,10 +71,10 @@ export function trackBelts(root: T.Group) {
           poses[(i * 32 + Math.round(offset[j] * poses.length)) % poses.length],
         );
         matrix.elements[12] = side * 1.02;
-        belt.setMatrixAt(j * count + i, matrix);
+        target.setMatrixAt(j * count + i, matrix);
       }
     }
-    belt.instanceMatrix.needsUpdate = true;
+    target.instanceMatrix.needsUpdate = true;
   }
   update(0, 0);
   return update;

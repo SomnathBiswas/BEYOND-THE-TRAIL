@@ -74,6 +74,7 @@ void main(){
 const composite =
   common +
   `
+uniform float motion;
 uniform sampler2D scattering;
 uniform vec3 haze;
 float ghost(vec2 xy,float size){return 1.-smoothstep(size*.74,size,length(xy));}
@@ -92,6 +93,16 @@ void main(){
       weight+=w;
     }
     color/=weight;
+  }
+  // Speed streaks at the edges keep the vehicle and HUD sharp.
+  if(motion>0.){
+    vec2 delta=v-vec2(.5,.51);
+    float edge=smoothstep(.21,.63,length(delta));
+    if(edge>0.){
+      vec2 stepUV=delta*motion*edge*.012;
+      for(int i=1;i<=4;i++) color+=texture2D(image,v-stepUV*float(i)).rgb;
+      color*=.2;
+    }
   }
   color=mix(color*(1.-fx.r),haze,fx.b*.6);
   color+=vec3(1.,.78,.43)*(fx.g*.38+fx.a);
@@ -132,6 +143,7 @@ export class Optics {
     ao: { value: 0 },
     focus: { value: 0 },
     blur: { value: 0 },
+    motion: { value: 0 },
     sunPower: { value: 0 },
   };
   private pass(fragmentShader: string) {
@@ -158,6 +170,7 @@ export class Optics {
     photo: boolean,
     interior: boolean,
     battery: boolean,
+    speed: number,
   ) {
     if (battery && !photo) {
       renderer.render(scene, cam);
@@ -187,6 +200,10 @@ export class Optics {
     u.headlights.value = sky.lamp.intensity;
     u.haze.value.copy(sky.fog.color);
     u.mist.value = sky.fog.density * 0.21;
+    u.motion.value =
+      p.motionBlur && !photo
+        ? Math.min(1, Math.max(0, (Math.abs(speed) - 4) / 22))
+        : 0;
     u.quality.value = level;
     u.focus.value = cam.position.distanceTo(subject);
     u.blur.value =

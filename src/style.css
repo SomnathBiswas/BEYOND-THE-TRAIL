@@ -852,3 +852,362 @@ section button {
     font-size: 19px;
   }
 }
+
+/* RallyGon paddock */
+.rallyShade {
+  background:
+    linear-gradient(103deg, #09151dfa 0%, #0a1924cb 24%, transparent 62%),
+    linear-gradient(
+      0deg,
+      #06121bba,
+      transparent 29%,
+      transparent 77%,
+      #09172766
+    );
+}
+.rallyShade ~ * {
+  --gold: #d6fa40;
+}
+.paddock {
+  left: 6vw;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-46%);
+  width: clamp(292px, 29vw, 425px);
+}
+.stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent, var(--gold));
+  font-size: clamp(11px, 1vw, 15px);
+  letter-spacing: 0.16em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.checkers {
+  display: inline-block;
+  width: 48px;
+  height: 16px;
+  background: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0
+    0 /16px 16px;
+  transform: skewX(-16deg);
+}
+.paddock h1 {
+  font-size: min(10.6vw, 19dvh);
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  margin: 1.5vh 0 4vh;
+  line-height: 0.95;
+  text-shadow: 0 5px #08111e44;
+}
+.paddock em {
+  color: var(--gold);
+}
+.paddock .primary,
+.finishActions .primary {
+  border-radius: 4px;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 96% 100%, 0 100%);
+  background: var(--accent, var(--gold));
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+}
+.paddock .primary:hover,
+.finishActions .primary:hover {
+  filter: brightness(1.15);
+}
+.paddock .pair button {
+  background: #0e202ad9;
+  border-radius: 5px;
+}
+.paintDock {
+  position: absolute;
+  bottom: 5vh;
+  right: 6vw;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  background: #091722d9;
+  backdrop-filter: blur(12px);
+  padding: 8px 17px 16px;
+  border-radius: 12px;
+  border: 1px solid #ffffff26;
+}
+.paintHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 225px;
+  font: italic 800 25px "Barlow Condensed";
+  text-transform: uppercase;
+}
+.paintHead button {
+  padding: 6px;
+  background: none;
+  border: 0;
+  color: var(--gold);
+}
+.paintDock .colors {
+  gap: 7px;
+  justify-content: center;
+}
+.paintDock .colors button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #fff5;
+}
+.paintDock .colors button[aria-pressed="true"] {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.rallyShade ~ footer {
+  left: 6vw;
+  right: auto;
+  bottom: 5vh;
+  padding: 0;
+  background: none;
+  border: 0;
+  backdrop-filter: none;
+}
+.rallyShade + header {
+  left: 6vw;
+  right: 6vw;
+}
+.rallyShade + header .logo {
+  font-style: italic;
+}
+section[data-page="results"] {
+  --accent: #d6fa40;
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: min(91vw, 960px);
+  max-height: 94dvh;
+  padding: 0;
+  border: 1px solid #ffffff25;
+  border-radius: 15px;
+  background: linear-gradient(115deg, #091724fa, #122a36ef);
+  box-shadow: 0 0 0 120vmax #03122460;
+}
+.classification {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: clamp(18px, 3vw, 42px);
+  padding: clamp(20px, 3.5vw, 50px);
+  border-top: 5px solid var(--accent);
+  animation: arrive 0.4s ease-out;
+}
+.dnf {
+  --accent: #ff9464;
+}
+.classification .stamp {
+  font-size: clamp(10px, 1.1vw, 14px);
+}
+.verdict .finishTitle {
+  font: italic 800 clamp(48px, 6.5vw, 94px)/0.96 "Barlow Condensed";
+  color: var(--accent);
+  text-transform: uppercase;
+  margin: 18px 0;
+}
+.finishCar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #bdced3;
+}
+.raceStats,
+.finishActions,
+.placing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.raceStats {
+  border-top: 1px solid #fff3;
+  margin-top: 26px;
+  padding-top: 16px;
+  color: #b7c7cb;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.raceStats strong,
+.trialDial strong {
+  display: block;
+  color: white;
+  margin: 6px 0 0;
+  font-size: clamp(21px, 2.5vw, 32px);
+  text-transform: none;
+}
+.order {
+  display: grid;
+  gap: 5px;
+}
+.order .stamp {
+  margin-bottom: 8px;
+}
+.placing {
+  background: #fff1;
+  border-radius: 5px;
+  padding: 10px 13px;
+  gap: 12px;
+}
+.placing b {
+  color: inherit;
+  opacity: 0.8;
+}
+.placing span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.me {
+  background: var(--accent);
+  color: #081722;
+  font-weight: 800;
+}
+.finishActions {
+  grid-column: 1/-1;
+  gap: 12px;
+}
+.finishActions button {
+  flex: 1;
+  gap: 12px;
+  justify-content: center;
+  padding: 14px;
+}
+.trialDial {
+  border-radius: 50%;
+  padding: 9px;
+  justify-self: center;
+  width: min(23vw, 210px);
+  aspect-ratio: 1;
+}
+.trialDial span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #10222f;
+  border-radius: 50%;
+  height: 100%;
+}
+.trialDial svg {
+  color: var(--accent);
+}
+@keyframes arrive {
+  from {
+    opacity: 0.1;
+    transform: translateY(16px);
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .paddock {
+    left: 4vw;
+    width: min(39vw, 316px);
+    top: 53%;
+    transform: translateY(-50%);
+  }
+  .paddock h1 {
+    margin: 4px 0 14px;
+    font-size: min(11vw, 19dvh);
+  }
+  .paddock .pair {
+    margin: 6px 0;
+    gap: 6px;
+  }
+  .paddock button {
+    padding: 6px;
+    font-size: 14px;
+  }
+  .paddock .primary {
+    font-size: 17px;
+    padding: 10px 14px;
+  }
+  .paddock nav button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 2px;
+  }
+  .paintDock {
+    bottom: 3vh;
+    right: 4vw;
+    gap: 3px;
+    padding: 1px 10px 9px;
+  }
+  .paintDock .colors {
+    gap: 4px;
+  }
+  .paintDock .colors button {
+    width: min(4vw, 28px);
+    height: min(4vw, 28px);
+  }
+  .paintHead {
+    font-size: 19px;
+  }
+  .paintHead button {
+    min-height: 34px;
+    padding: 3px;
+  }
+  .rallyShade + header {
+    left: 4vw;
+    right: 4vw;
+  }
+  .rallyShade ~ footer {
+    display: none;
+  }
+  .classification {
+    padding: 14px 20px;
+    gap: 12px 24px;
+  }
+  .placing {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .order {
+    gap: 3px;
+  }
+  .verdict .finishTitle {
+    font-size: min(7vw, 14dvh);
+    margin: 10px 0;
+  }
+  .raceStats {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .finishActions button {
+    padding: 6px;
+  }
+  .finishCar {
+    font-size: 13px;
+  }
+  .trialDial {
+    width: min(20vw, 40dvh);
+  }
+}
+@media (orientation: portrait) {
+  .paintDock {
+    display: none;
+  }
+  .paddock {
+    left: 6vw;
+    top: 10vh;
+    transform: none;
+    width: 88vw;
+    height: 80dvh;
+  }
+  .paddock h1 {
+    font-size: 20vw;
+    margin-bottom: auto;
+  }
+  .classification {
+    grid-template-columns: 1fr;
+  }
+}

@@ -64,10 +64,10 @@ export const vehicles = [
 ].map((name, i) => ({
   name,
   paints: palettes[i],
-  level: [1, 1, 2, 3, 5, 7, 10, 12][i],
+
   speed: [27, 36, 29, 31, 42, 38, 30, 24][i],
   accel: [8, 12, 10, 7, 13, 10, 9, 9][i],
-  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6, 2.65][i],
+  turn: [2, 3, 2.6, 1.7, 2.3, 2.7, 1.6, 2.95][i],
   grip: [9, 6, 7, 8, 6, 7, 8, 11][i],
   clearance: [34, 30, 25, 28, 24, 32, 70, 52][i],
   traction: [95, 78, 81, 85, 83, 76, 99, 100][i],
@@ -105,6 +105,7 @@ export function fresh() {
     ao: true,
     rays: true,
     dof: 0.72,
+    motionBlur: false,
     livery: 1,
     rate: 1,
     sky: 0,
@@ -144,6 +145,7 @@ export function read(box: boolean) {
     if (q?.version === 1) {
       q.ao ??= true;
       q.rays ??= true;
+      q.motionBlur ??= false;
       q.dof ??= 0.72;
       q.livery ??= 0;
     }
@@ -168,7 +170,6 @@ export function read(box: boolean) {
       q.fov >= 30 &&
       q.fov <= 100 &&
       vehicles[q.car] &&
-      (box || level(q) >= vehicles[q.car].level) &&
       weather[q.sky] &&
       Array.isArray(q.badges) &&
       q.seen &&

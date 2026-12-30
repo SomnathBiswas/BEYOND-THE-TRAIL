@@ -1,8 +1,8 @@
 import * as T from "three";
-import { car } from "./car";
-import type { Save } from "./data";
+import { car } from "./car.ts";
+import { vehicles, type Save } from "./data.ts";
 import type { Land } from "./world";
-import { Race, radius } from "./race";
+import { Race, radius } from "./race.ts";
 
 export class RaceView {
   group = new T.Group();
@@ -22,6 +22,14 @@ export class RaceView {
     fog: false,
   });
   bots: T.Group[] = [];
+  wheelRadius = 0;
+  animateBelts?: (
+    distance: number,
+    steer: number,
+    target: T.InstancedMesh,
+  ) => void;
+  lastZ: number[] = [];
+
   constructor(scene: T.Scene, p: Save, race: Race) {
     const beam = new T.Mesh(
       new T.CylinderGeometry(radius, radius, 32, 24, 1, true),
@@ -38,12 +46,17 @@ export class RaceView {
       // Share one set of meshes across the five ghost opponents.
       const template = car({
         ...p,
-        car: 0,
+        car: race.mode === 1 ? p.car : 0,
         rack: false,
         spare: false,
         livery: 0,
         color: "#eeeeee",
       });
+      this.wheelRadius = template.r;
+      template.wheels.forEach((w) => (w.name = "Axle"));
+
+      const animate = template.tracks;
+      if (animate) this.animateBelts = animate;
       const paint = template.body.children[0] as T.Mesh<
         T.BufferGeometry,
         T.MeshStandardMaterial
@@ -57,6 +70,7 @@ export class RaceView {
         ) as T.Mesh;
         shell.material = paint.material.clone();
         (shell.material as T.MeshStandardMaterial).color.setHex(color);
+        bot.name = vehicles[race.mode === 1 ? p.car : 0].name;
         this.bots.push(bot);
         this.group.add(bot);
       }
@@ -88,14 +102,24 @@ export class RaceView {
         0,
         "YXZ",
       );
+      const travel = (this.lastZ[i] ?? r.z) - r.z;
+      this.lastZ[i] = r.z;
       for (const child of bot.children)
-        if (Math.abs(child.position.x) > 0.9) child.rotation.x = -r.z / 0.49;
+        if (child.name === "Axle")
+          child.rotation.x -= travel / this.wheelRadius;
+      if (this.animateBelts && travel)
+        this.animateBelts(
+          travel,
+          0,
+          bot.getObjectByName("Tracks") as T.InstancedMesh,
+        );
     });
   }
   dispose() {
     this.group.removeFromParent();
     const resources = new Set<T.BufferGeometry | T.Material>();
     this.group.traverse((o) => {
+      if (o instanceof T.InstancedMesh) o.dispose();
       if (o instanceof T.Mesh) {
         resources.add(o.geometry);
         resources.add(o.material);

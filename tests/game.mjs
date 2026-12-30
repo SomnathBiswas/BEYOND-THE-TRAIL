@@ -276,15 +276,15 @@ test("coasting across the road edge gradually sheds speed and Space applies 40% 
   land.path = (_, z) => -z;
   land.surface = (_, z) => (z < -4 ? "mud" : "road");
   drive.reset(p, land);
-  drive.body.setLinvel({ x: 0, y: 0, z: -15 }, true);
+  drive.body.setLinvel({ x: 0, y: 0, z: -25 }, true);
   for (let frame = 0; frame < 60; frame++) drive.step(p, land, new Set());
   assert.ok(p.z < -4);
-  assert.ok(drive.speed < 15 && drive.speed > vehicles[0].speed * 0.25);
+  assert.ok(drive.speed < 25 && drive.speed > vehicles[0].speed * 0.8);
   const before = drive.speed;
   drive.step(p, land, new Set([" "]));
   assert.ok(
     Math.abs(
-      drive.speed - (before - (vehicles[0].speed * 0.375) / 60) * (1 - 2 / 60),
+      drive.speed - (before - (vehicles[0].speed * 0.1) / 60) * (1 - 2 / 60),
     ) < 1e-5,
   );
   assert.equal(drive.spin, drive.speed);
@@ -306,7 +306,7 @@ test("garage enforces restricted paints and migrates existing selections", () =>
     }
   }
 });
-test("forward performance drops to one quarter off-road and returns on road", () => {
+test("forward performance drops to 80% off-road and returns on road", () => {
   const land = new Land(42),
     d = new Drive(),
     gas = new Set(["w"]);
@@ -320,13 +320,13 @@ test("forward performance drops to one quarter off-road and returns on road", ()
     off = true;
     d.reset(p, land);
     d.step(p, land, gas);
-    assert.ok(d.speed > 0 && d.speed <= (v.accel * 0.25) / 60 + 1e-6);
+    assert.ok(d.speed > 0 && d.speed <= (v.accel * 0.8) / 60 + 1e-6);
     d.body.setLinvel({ x: 0, y: 0, z: -v.speed }, true);
     for (let i = 0; i < 130; i++) d.step(p, land, gas);
-    assert.equal(d.speed, v.speed * 0.25);
+    assert.ok(Math.abs(d.speed - v.speed * 0.8) < 1e-4);
     off = false;
     d.step(p, land, gas);
-    assert.ok(d.speed > v.speed * 0.25);
+    assert.ok(d.speed > v.speed * 0.8);
   }
   d.world.free();
 });
@@ -349,4 +349,56 @@ test("airborne pitch changes only on stunt vehicles without changing flight path
     }
   }
   d.world.free();
+});
+test("all vehicles load at zero XP with legacy or new motion blur settings", () => {
+  for (const car of vehicles.keys()) {
+    const save = { ...fresh(), car, xp: 0, started: true };
+    globalThis.localStorage = { getItem: () => JSON.stringify(save) };
+    delete save.motionBlur;
+    assert.equal(read(false).car, car);
+    assert.equal(read(false).motionBlur, false);
+    save.motionBlur = true;
+    assert.equal(read(false).motionBlur, true);
+  }
+});
+test("midair steering rotates the bike without redirecting momentum", () => {
+  const d = new Drive(),
+    p = { ...fresh(), car: 1 },
+    land = new Land(42);
+  land.ground = () => 0;
+  d.reset(p, land);
+  d.y = 5;
+  d.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
+  for (let i = 0; i < 12; i++) d.step(p, land, new Set(["d", "w"]));
+  assert.ok(p.yaw > 0 && d.pitch > 0);
+  assert.ok(Math.abs(p.x) < 1e-5);
+  d.world.free();
+});
+test("Trophy Race matches all five opponents to each player model", async () => {
+  const { Race } = await import("../src/race.ts"),
+    { RaceView } = await import("../src/raceView.ts"),
+    { Scene } = await import("three");
+  const land = new Land(42);
+  for (const [car, v] of vehicles.entries()) {
+    const race = new Race(
+      1,
+      [{ x: 0, z: -50 }],
+      60,
+      1,
+      { x: 0, z: 0 },
+      v.speed,
+    );
+    const view = new RaceView(new Scene(), { ...fresh(), car }, race);
+    assert.equal(view.bots.length, 5);
+    view.update(race, land);
+    for (const bot of view.bots) {
+      assert.equal(bot.name, v.name);
+      assert.equal(
+        bot.children.filter((c) => c.name === "Axle").length,
+        [4, 2, 4, 6, 4, 2, 4, 4][car],
+      );
+      assert.equal(!!bot.getObjectByName("Tracks"), car === 7);
+    }
+    view.dispose();
+  }
 });

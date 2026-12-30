@@ -186,18 +186,11 @@ export class Engine {
   get region() {
     return this.land.biome(this.p.x, this.p.z);
   }
-  get allowed() {
-    return this.box || this.p.xp >= (vehicles[this.p.car].level - 1) * 200;
-  }
   go(page: string) {
     if (this.race?.result) page = "results";
     this.keys.clear();
     this.orbit = 0;
     this.tilt = 0.29;
-    if (!this.allowed) {
-      this.p.car = read(this.box).car;
-      this.change();
-    }
     if (page === "home" && this.land.seed !== this.p.seed)
       this.p.seed = this.land.seed;
     this.page = page;
@@ -241,15 +234,12 @@ export class Engine {
   profile?: typeof this.p;
   event = 1;
   eventCar = 0;
-  get raceAllowed() {
-    return this.box || this.p.xp >= (vehicles[this.eventCar].level - 1) * 200;
-  }
   difficulty = 1;
   length = 0;
   multiplayer = false;
   startRace(retry = false) {
     const prior = retry ? this.race : undefined;
-    if (!this.raceAllowed) return;
+
     if (!this.profile) {
       this.save();
       this.profile = this.p;
@@ -308,7 +298,6 @@ export class Engine {
     this.go("modes");
   }
   begin(newGame = false) {
-    if (!this.allowed) return;
     this.sound.start();
     if (newGame || !this.p.started) {
       let p = this.p;
@@ -334,11 +323,10 @@ export class Engine {
   save() {
     if (this.race) return;
     try {
-      if (this.allowed)
-        localStorage.setItem(
-          "trail1" + this.box,
-          JSON.stringify({ ...this.p, seed: this.land.seed }),
-        );
+      localStorage.setItem(
+        "trail1" + this.box,
+        JSON.stringify({ ...this.p, seed: this.land.seed }),
+      );
     } catch {
       this.note("Local storage unavailable");
     }
@@ -480,7 +468,7 @@ export class Engine {
       m = this.model,
       play = this.page === "play",
       photo = this.page === "photo",
-      menu = !this.active || this.page === "garage";
+      menu = !this.active || this.page === "garage" || this.page === "results";
     const oldX = t.ox,
       oldZ = t.oz;
     if (play) {
@@ -546,7 +534,9 @@ export class Engine {
     cam.fov = menu ? 40 : p.fov;
     cam.clearViewOffset();
     const portrait = height >= width;
-    const preview = this.page === "garage" || this.page === "journey";
+    const preview = ["home", "garage", "journey", "results"].includes(
+      this.page,
+    );
     if (menu)
       cam.setViewOffset(
         width,
@@ -561,8 +551,7 @@ export class Engine {
         p.yaw +
         this.orbit +
         (menu
-          ? (preview && [1, 2, 4, 5].includes(p.car) ? -2.22 : -0.83) +
-            0.045 * Math.sin(now * 0.00024)
+          ? (preview ? -2.22 : -0.83) + 0.15 * Math.sin(now * 0.00032)
           : mode === 3
             ? now * 0.00023
             : 0),
@@ -663,7 +652,10 @@ export class Engine {
       m.mud.value = clamp(m.mud.value + change * dt);
     }
     this.effects.update(p, t, d.y, Math.abs(d.speed) + d.slip, play ? dt : 0);
-    if (this.race) this.raceView?.update(this.race, t);
+    if (this.race && this.raceView) {
+      this.raceView.group.visible = !this.race.result;
+      this.raceView.update(this.race, t);
+    }
     this.sky.reflect(this.renderer, this.scene, p);
     reflectRiver(
       this.renderer,
@@ -684,6 +676,7 @@ export class Engine {
       photo,
       mode === 1 || mode === 2,
       this.battery,
+      play ? d.speed : 0,
     );
     this.frames++;
     if (now - this.stamp > 1000) {

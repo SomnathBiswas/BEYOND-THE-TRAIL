@@ -30,7 +30,7 @@ export function graphics(style: number, id: number) {
   ctx.fillText(String(id + 7).padStart(2, "0"), 329, 170, 150);
   ctx.fillStyle = paper;
   ctx.font = "italic 900 54px sans-serif";
-  ctx.fillText(["", "EXPEDITION", "BTT RALLY", "RESCUE"][style], 506, 149, 260);
+  ctx.fillText(["", "EXPEDITION", "RALLYGON", "RESCUE"][style], 506, 149, 260);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;

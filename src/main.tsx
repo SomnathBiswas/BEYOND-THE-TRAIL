@@ -155,6 +155,34 @@ function App() {
     play = page === "play",
     garage = page === "garage",
     photo = page === "photo";
+  const swatches = (
+    <div className="colors">
+      {v.paints.map((name) => {
+        const c = paintColors[name];
+        return (
+          <button
+            key={name}
+            aria-label={name}
+            title={name}
+            aria-pressed={p.color === c}
+            style={{
+              background: c,
+              color: ["White", "Yellow", "Green", "Mint", "Pink"].includes(name)
+                ? "#15191d"
+                : "white",
+            }}
+            onClick={() => {
+              p.color = c;
+              g.change();
+              g.save();
+            }}
+          >
+            {p.color === c && <Check />}
+          </button>
+        );
+      })}
+    </div>
+  );
   let go = (s: string) => () => g.go(s);
   function toggle(k: keyof Save, label: string) {
     return (
@@ -162,6 +190,7 @@ function App() {
         className="row"
         onClick={() => {
           Object.assign(p, { [k]: !p[k] });
+          if (k === "motionBlur") g.save();
           if (k === "rack" || k === "spare") g.change();
           update();
         }}
@@ -262,11 +291,11 @@ function App() {
     <>
       {home && (
         <>
-          <div className="shade" />
+          <div className="shade rallyShade" />
           <header>
             <div className="logo">
               <MountainSnow size={36} strokeWidth={2.4} />
-              <span>BEYOND THE TRAIL</span>
+              <span>RALLYGON　/　OFF-ROAD</span>
             </div>
             <div>
               {icon("Toggle audio", p.mute ? VolumeX : Volume2, () => {
@@ -276,14 +305,12 @@ function App() {
               {icon("Settings", Settings2, go("settings"))}
             </div>
           </header>
-          <main>
-            <div className="eyebrow">
-              <i /> OFF-ROAD ADVENTURE
+          <main className="paddock">
+            <div className="stamp">
+              <span className="checkers" /> 04 MODES　/　08 VEHICLES
             </div>
             <h1>
-              BEYOND
-              <br />
-              <em>THE TRAIL</em>
+              Rally<em>Gon</em>
             </h1>
             <button className="primary" onClick={go("modes")}>
               Game modes
@@ -307,17 +334,28 @@ function App() {
                 How to play
               </button>
             </nav>
-            {p.started && (
-              <button className="plain" onClick={go("journey")}>
-                Start new journey →
-              </button>
-            )}
           </main>
+          <div className="paintDock">
+            <div className="paintHead">
+              {icon("Previous vehicle", ChevronLeft, () => {
+                p.car = mod(p.car - 1, vehicles.length);
+                g.change();
+                g.save();
+              })}
+              <span>{v.name}</span>
+              {icon("Next vehicle", ChevronRight, () => {
+                p.car = (p.car + 1) % vehicles.length;
+                g.change();
+                g.save();
+              })}
+            </div>
+            {swatches}
+          </div>
           <footer>
-            <MapPin size={19} />
+            <MapPin size={17} />
             {name}
-            <span /> {clock(p.hour)}{" "}
-            {p.sky ? <Cloud size={18} /> : <Sun size={18} />}
+            <span />
+            {clock(p.hour)} {p.sky ? <Cloud size={16} /> : <Sun size={16} />}
           </footer>
         </>
       )}
@@ -448,11 +486,9 @@ function App() {
             photo ? "photo" : garage || page === "journey" ? "preview" : ""
           }
         >
-          <div className="heading">
-            {page === "results" ? (
-              <Trophy />
-            ) : (
-              icon(
+          {page !== "results" && (
+            <div className="heading">
+              {icon(
                 "Back",
                 ChevronLeft,
                 go(
@@ -464,24 +500,24 @@ function App() {
                         : "pause"
                       : "home",
                 ),
-              )
-            )}
-            <h2>
-              {page === "race setup"
-                ? modes[g.event]
-                : page === "roam"
-                  ? "Free Roam"
-                  : page === "modes"
-                    ? "Game modes"
-                    : page === "guide"
-                      ? "How to play"
-                      : page === "journey"
-                        ? "New journey"
-                        : page === "pause"
-                          ? "Paused"
-                          : page}
-            </h2>
-          </div>
+              )}
+              <h2>
+                {page === "race setup"
+                  ? modes[g.event]
+                  : page === "roam"
+                    ? "Free Roam"
+                    : page === "modes"
+                      ? "Game modes"
+                      : page === "guide"
+                        ? "How to play"
+                        : page === "journey"
+                          ? "New journey"
+                          : page === "pause"
+                            ? "Paused"
+                            : page}
+              </h2>
+            </div>
+          )}
           {page === "modes" && (
             <>
               {modes.map((title, i) => (
@@ -595,14 +631,10 @@ function App() {
                   )}
                   <button
                     className="primary"
-                    disabled={!g.raceAllowed}
+
                     onClick={() => g.startRace()}
                   >
-                    {g.raceAllowed
-                      ? g.event === 2
-                        ? "Start trial"
-                        : "Start race"
-                      : "Unlock at level " + vehicles[g.eventCar].level}
+                    {g.event === 2 ? "Start trial" : "Start race"}
                     <ArrowRight />
                   </button>
                 </>
@@ -610,33 +642,85 @@ function App() {
             </>
           )}
           {page === "results" && race && (
-            <>
-              <div className="finishTitle">{race.result}</div>
-              <div>
-                {modes[race.mode]} · {(race.elapsed / 60).toFixed(2)} s
-              </div>
-              {race.standings.map((r) => (
-                <div className="raceLine" key={r.name}>
-                  <b>
-                    {r.place
-                      ? ["", "🥇", "🥈", "🥉", "4", "5", "6"][r.place]
-                      : "–"}{" "}
-                    {r.name}
-                  </b>
+            <div className={"classification " + (race.player.out ? "dnf" : "")}>
+              <div className="verdict">
+                <div className="stamp">
+                  <span className="checkers" /> RallyGon　/　{modes[race.mode]}
+                </div>
+                <div className="finishTitle">{race.result}</div>
+                <div className="finishCar">
+                  <CarFront size={18} />
+                  {v.name}　/　{regions[g.start]}
+                </div>
+                <div className="raceStats">
                   <span>
-                    {r.out
-                      ? "Out"
-                      : r.place
-                        ? (r.time / 60).toFixed(2) + " s"
-                        : r.next + " / " + race.gates.length + " gates"}
+                    Time<strong>{(race.elapsed / 60).toFixed(2)}s</strong>
+                  </span>
+                  <span>
+                    Gates
+                    <strong>
+                      {race.player.next}/{race.gates.length}
+                    </strong>
+                  </span>
+                  <span>
+                    Distance<strong>{(g.session / 1000).toFixed(2)} km</strong>
                   </span>
                 </div>
-              ))}
-              <button className="primary" onClick={() => g.startRace(true)}>
-                Retry course
-              </button>
-              <button onClick={() => g.leaveRace()}>Game modes</button>
-            </>
+              </div>
+              <div className="order">
+                {race.mode === 2 ? (
+                  <div
+                    className="trialDial"
+                    style={{
+                      background:
+                        "conic-gradient(var(--accent) " +
+                        Math.min(
+                          100,
+                          (race.elapsed / (60 * race.seconds)) * 100,
+                        ) +
+                        "%,#ffffff20 0)",
+                    }}
+                  >
+                    <span>
+                      <Trophy />
+                      Time limit<strong>{race.seconds}s</strong>
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="stamp">
+                      {race.player.out ? "Standings" : "Final standings"}
+                    </div>
+                    {race.standings.map((r) => (
+                      <div
+                        className={"placing " + (r === race.player ? "me" : "")}
+                        key={r.name}
+                      >
+                        <b>{r.place ? "0" + r.place : "—"}</b>
+                        {r.name}
+                        <span>
+                          {r.out
+                            ? "Out"
+                            : r.place
+                              ? (r.time / 60).toFixed(2) + " s"
+                              : r.next + "/" + race.gates.length + " gates"}
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+              <div className="finishActions">
+                <button className="primary" onClick={() => g.startRace(true)}>
+                  <RotateCcw />
+                  Retry course
+                </button>
+                <button onClick={() => g.leaveRace()}>
+                  Game modes
+                  <ArrowRight />
+                </button>
+              </div>
+            </div>
           )}
           {page === "pause" && race && (
             <>
@@ -681,7 +765,7 @@ function App() {
             <>
               {!g.active && (
                 <button className="row" onClick={() => g.switchBox()}>
-                  Sandbox · all vehicles <b>{g.box ? "On" : "Off"}</b>
+                  Sandbox profile <b>{g.box ? "On" : "Off"}</b>
                 </button>
               )}
               <div className="row">
@@ -728,37 +812,7 @@ function App() {
                       g.change();
                     },
                   )}
-                  <div className="colors">
-                    {v.paints.map((name) => {
-                      const c = paintColors[name];
-                      return (
-                        <button
-                          key={name}
-                          aria-label={name}
-                          title={name}
-                          aria-pressed={p.color === c}
-                          style={{
-                            background: c,
-                            color: [
-                              "White",
-                              "Yellow",
-                              "Green",
-                              "Mint",
-                              "Pink",
-                            ].includes(name)
-                              ? "#15191d"
-                              : "white",
-                          }}
-                          onClick={() => {
-                            p.color = c;
-                            g.change();
-                          }}
-                        >
-                          {p.color === c && <Check />}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {swatches}
                   {[0, 3, 6].includes(p.car) &&
                     toggle(
                       "rack",
@@ -805,7 +859,7 @@ function App() {
               )}
               <button
                 className="primary"
-                disabled={!g.allowed}
+
                 onClick={() => {
                   if (garage) {
                     g.save();
@@ -813,11 +867,7 @@ function App() {
                   } else g.begin(true);
                 }}
               >
-                {!g.allowed
-                  ? "Unlock at level " + v.level
-                  : garage
-                    ? "Select vehicle"
-                    : "Drive"}
+                {garage ? "Select vehicle" : "Drive"}
                 <ArrowRight />
               </button>
             </>
@@ -832,7 +882,7 @@ function App() {
               <button
                 onClick={() => {
                   let a = document.createElement("a");
-                  a.download = "trail.png";
+                  a.download = "RallyGon.png";
                   a.href = g.renderer.domElement.toDataURL();
                   a.click();
                 }}
@@ -853,6 +903,7 @@ function App() {
                 {g.fps} FPS ·{" "}
                 {g.fps < 28 ? "Low recommended" : "Current preset suitable"}
               </p>
+              {toggle("motionBlur", "Motion blur")}
               {toggle("ao", "Ambient occlusion")}
               {toggle("rays", "Sun rays & lens flare")}
               {slider("dof", "Depth of field", 0, 1.5, 0.05)}
@@ -940,7 +991,7 @@ function App() {
             <>
               <p>
                 Follow the dirt tracks or head into the hills. Find lodges and
-                lookouts to earn XP. Each 200 XP unlocks another level.
+                lookouts to earn XP. All vehicles are available from the start.
               </p>
               <p>
                 WASD / arrows　Drive

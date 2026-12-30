@@ -1,6 +1,6 @@
 {
-  "name": "Beyond the Trail",
-  "short_name": "Beyond the Trail",
+  "name": "RallyGon",
+  "short_name": "RallyGon",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",

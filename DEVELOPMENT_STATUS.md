@@ -9,7 +9,7 @@ Playable MVP. The larger simulation specification remains partially implemented.
 - Eight vehicles with speed, acceleration, mass, grip and steering differences. Riders, tire rotation, chassis lean, body colors, luggage and spare tires where supported.
 - 60 Hz arcade controller with sampled terrain, airborne motion and Rapier planar obstacle collisions. Recovery returns to a nearby primary road.
 - Nine weather presets, automatic weather, 24-hour lighting, fog, precipitation, headlights, dust, synthesized engine, impact, wind, rain and horn audio.
-- Four views, photo capture, compass, map pins, optional 5 km challenge, XP, credits, levels, vehicle unlocks, ten achievement conditions, local saves and independent sandbox.
+- Four views, photo capture, compass, map pins, optional 5 km challenge, XP, credits, levels, free vehicle selection, ten achievement conditions, local saves and independent sandbox.
 
 ## Phase 2
 
