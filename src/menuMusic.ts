@@ -15,7 +15,7 @@ function prepareLoop(buffer: AudioBuffer) {
   while (end > start && quiet(end - 1)) end--;
   // Magic Space is 128 beats at 140 BPM. Exclude the MP3 encoder tail
   // and keep the crossfade short so the downbeat stays in time.
-  const period = Math.round(buffer.sampleRate * 128 * 60 / 140);
+  const period = Math.round((buffer.sampleRate * 128 * 60) / 140);
   end = Math.min(end, start + period);
   const overlap = Math.round(buffer.sampleRate * 0.004);
   if (end - start < 2 * overlap) throw new Error("No playable music");
@@ -61,6 +61,22 @@ export class MenuMusic {
     }
   }
 
+  get active() {
+    return (
+      this.enabled &&
+      this.volume > 0 &&
+      this.ctx?.state === "running" &&
+      (this.playing || !!this.pending)
+    );
+  }
+
+  toggleSpeaker() {
+    const start = !this.active;
+    this.interacted = true;
+    this.unavailable = false;
+    this.set(start, this.volume || 25);
+  }
+
   set(enabled: boolean, volume: number) {
     this.enabled = enabled;
     this.volume = volume;
@@ -77,7 +93,13 @@ export class MenuMusic {
   }
 
   listen() {
-    const gesture = () => {
+    const gesture = (event: Event) => {
+      // Let the speaker handle its own activation exactly once.
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-menu-speaker]")
+      )
+        return;
       if (!this.menu || (this.ctx?.state === "running" && this.interacted))
         return;
       this.interacted = true;
@@ -102,6 +124,7 @@ export class MenuMusic {
     this.source?.stop();
     this.source?.disconnect();
     this.gain?.disconnect();
+    if (this.ctx) this.ctx.onstatechange = null;
     void this.ctx?.close().catch(() => {});
     this.source = this.gain = this.ctx = undefined;
     this.playing = false;
@@ -172,6 +195,7 @@ export class MenuMusic {
     try {
       if (!this.ctx) {
         this.ctx = new AudioContext();
+        this.ctx.onstatechange = this.refresh;
         this.gain = this.ctx.createGain();
         this.gain.gain.value = 0;
         this.gain.connect(this.ctx.destination);

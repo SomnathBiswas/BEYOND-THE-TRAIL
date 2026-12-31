@@ -14,7 +14,11 @@ with sync_playwright() as api:
           window.tracks = [];
           const connect = AudioBufferSourceNode.prototype.connect;
           AudioBufferSourceNode.prototype.connect = function(node) {
-            if(this.loop && this.loopEnd) tracks.push({source:this,gain:node.gain,ctx:this.context});
+            if(this.loop && this.loopEnd) {
+              const meter = this.context.createAnalyser();
+              node.connect(meter);
+              tracks.push({source:this,gain:node.gain,ctx:this.context,meter});
+            }
             return connect.call(this,node);
           };
           window.hideTab = value => {
@@ -28,7 +32,8 @@ with sync_playwright() as api:
         speaker.wait_for()
         assert page.evaluate("tracks.length===0")
         settings = page.locator('[aria-label="Settings"]')
-        settings.tap() if touch else settings.click()
+        assert speaker.get_attribute("aria-pressed") == "false"
+        speaker.tap() if touch else speaker.click()
         wait = page.wait_for_function
         wait("tracks.length===1 && tracks[0].gain.value>0 && tracks[0].gain.value<.24")
         wait("tracks[0].gain.value===.25 && tracks[0].ctx.currentTime>3")
@@ -38,6 +43,14 @@ with sync_playwright() as api:
           return Math.abs(loopEnd-loopStart-128*60/140)<.006 && buffer.numberOfChannels===2 &&
             Math.abs(data[Math.round(loopEnd*buffer.sampleRate)-1]-data[Math.round(loopStart*buffer.sampleRate)])<.1;
         }""")
+        audible = """() => {
+          if(tracks.length !== 1) return false;
+          const samples = new Float32Array(2048);
+          tracks[0].meter.getFloatTimeDomainData(samples);
+          return samples.some(x => Math.abs(x) > .001);
+        }"""
+        wait(audible)
+        settings.tap() if touch else settings.click()
         slider = page.get_by_label("Music Volume")
         slider.press("ArrowRight")
         wait("Math.abs(tracks[0].gain.value-.26)<.001")
@@ -77,6 +90,9 @@ with sync_playwright() as api:
         page.route(pattern,lambda route:route.abort())
         speaker.click()
         wait("""document.querySelector('[aria-label="Menu music"]').title.includes("unavailable")""")
+        page.unroute(pattern)
+        speaker.click()
+        wait(audible)
         assert not errors, errors
         print("Passed", "touch" if touch else "desktop", flush=True)
         page.close()

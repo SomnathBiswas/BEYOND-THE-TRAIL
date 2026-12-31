@@ -348,17 +348,18 @@ function App() {
               <button
                 className="icon"
                 aria-label="Menu music"
-                aria-pressed={music.enabled}
+                data-menu-speaker=""
+                aria-pressed={music.active}
                 title={
                   music.unavailable
-                    ? "Menu music unavailable"
-                    : music.enabled
+                    ? "Menu music unavailable · Tap to retry"
+                    : music.active
                       ? "Mute menu music"
                       : "Enable menu music"
                 }
-                onClick={() => music.set(!music.enabled, music.volume)}
+                onClick={() => music.toggleSpeaker()}
               >
-                {music.enabled && !music.unavailable && music.volume ? (
+                {music.active ? (
                   <Volume2 size={21} />
                 ) : (
                   <VolumeX size={21} />
