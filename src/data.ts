@@ -54,14 +54,14 @@ const palettes: Paint[][] = [
   ["Black", "Grey", "Red"],
 ];
 export const vehicles = [
-  "Jeep",
+  "Off-Road SUV(4x4)",
   "Dirt Bike",
   "ATV",
-  "Pickup Truck",
-  "Buggy",
+  "Off-Road Pickup Truck(6x6)",
+  "Buggy UTV",
   "Adventure Bike",
   "Monster Truck",
-  "Crawler Concept",
+  "Land Crawler(Concept)",
 ].map((name, i) => ({
   name,
   paints: palettes[i],

@@ -23,13 +23,17 @@ test("all vehicle exports load with articulated wheels", async () => {
     );
     assert.ok(model.scene.getObjectByName("Wheel1"));
     assert.ok(model.scene.getObjectByName("Body"));
-    if (["Jeep", "Buggy", "Crawler Concept"].includes(v.name))
+    if (
+      ["Off-Road SUV(4x4)", "Buggy UTV", "Land Crawler(Concept)"].includes(
+        v.name,
+      )
+    )
       assert.ok(
         model.scene.getObjectByName("Driver")?.getObjectByName("Helmet"),
       );
-    if (v.name === "Pickup Truck")
+    if (v.name === "Off-Road Pickup Truck(6x6)")
       assert.ok(model.scene.getObjectByName("Wheel5"));
-    if (v.name === "Crawler Concept")
+    if (v.name === "Land Crawler(Concept)")
       assert.ok(model.scene.getObjectByName("Tracks")?.count > 100);
     if (["Dirt Bike", "Adventure Bike", "ATV"].includes(v.name)) {
       assert.ok(model.scene.getObjectByName("Rider")?.children[0].isMesh);
@@ -188,7 +192,7 @@ test("river landmarks have only low stones and bridge barriers", async () => {
       );
   }
 });
-test("a shallow ford slows the Jeep and remains traversable", () => {
+test("a shallow ford slows the Off-Road SUV(4x4) and remains traversable", () => {
   const land = new Land(42);
   const drive = new Drive();
   const bridge = land.crossing(0, 0);
