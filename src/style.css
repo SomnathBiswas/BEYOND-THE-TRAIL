@@ -465,9 +465,10 @@ section button {
   }
   .touch {
     bottom: var(--bottom);
-    --size: clamp(48px, min(15vw, 16dvh), 78px);
+    --size: var(--drive-size);
+    align-items: flex-end;
   }
-  .touch div {
+  .touch .steering, .touch .stunts {
     display: flex;
     gap: clamp(5px, 1.4vw, 14px);
   }
@@ -482,11 +483,11 @@ section button {
     border: 1.5px solid #fff8;
     transition: background 0.1s;
   }
-  .touch button:last-child[aria-label="Accelerate"] {
+  .touch button[aria-label="Accelerate"] {
     background: var(--gold);
     color: #152525;
   }
-  .touch button:active {
+  .touch button[aria-label]:active {
     transform: scale(0.93);
     background: #587775;
   }
@@ -1261,14 +1262,31 @@ section[data-page="results"] {
   font-size: clamp(12px, 1.7vw, 17px);
 }
 @media (any-pointer: coarse), (max-width: 720px) {
-  .touch .stunts button {
-    width: clamp(44px, 10vw, 62px);
-    height: clamp(44px, 10vw, 62px);
-    font-size: 25px;
+  :root {
+    --drive-size: clamp(48px, min(11vw, 15dvh), 82px);
+    --drive-gap: clamp(6px, 1.2vw, 14px);
   }
-  .touch:has(.stunts) {
-    --size: clamp(44px, min(11vw, 16dvh), 78px);
-    gap: 4px;
+  .touch .pedals {
+    display: grid;
+    grid-template-columns: calc(2 * var(--size) + var(--drive-gap)) var(--size);
+    grid-template-rows: repeat(2, var(--size));
+    gap: var(--drive-gap);
+    justify-items: center;
+  }
+  .touch .stunts { gap: var(--drive-gap); }
+  .touch .stunts button { border-radius: 50%; }
+  .touch button { align-items: center; }
+  .touch button svg { width: 68%; height: 68%; pointer-events: none; }
+  .touch .stunts svg { width: 88%; height: 88%; }
+  .touch button[aria-label="Accelerate"] { grid-area: 1 / 2; }
+  .touch button[aria-label="Brake or reverse"] { grid-area: 2 / 2; }
+  .touch button[aria-label="Handbrake"] {
+    grid-area: 2 / 1;
+    width: calc(var(--size) * 1.42);
+    border-radius: 24%;
+  }
+  .speed {
+    bottom: calc(var(--bottom) + 2 * var(--drive-size) + var(--drive-gap) + 10px);
   }
   body:has(.stunts) .hint:not(:empty),
   body:has(.driveWarning) .hint:not(:empty) {

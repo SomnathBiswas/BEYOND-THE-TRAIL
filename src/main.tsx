@@ -18,6 +18,10 @@ import {
   MountainSnow,
   ArrowRight,
   CarFront,
+  ArrowBigLeft,
+  ArrowBigRight,
+  ArrowBigUp,
+  ArrowBigDown,
   Settings2,
   Volume2,
   VolumeX,
@@ -168,6 +172,59 @@ function Mini() {
     />
   );
 }
+function StuntIcon({ wheelie = false }: { wheelie?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <g transform={wheelie ? "rotate(32 32 34)" : "rotate(-32 32 34)"}>
+        <circle cx="14" cy="42" r="9" />
+        <circle cx="50" cy="42" r="9" />
+        <path d="M14 42 21 21l-6-2M19 29l12 11h7l-6-10-11-4M50 42l-18-2M30 30l22-2-15 10" />
+      </g>
+      {wheelie ? (
+        <>
+          <circle cx="43" cy="12" r="6" />
+          <path d="M18 18l11 5 10-3-7 13-10 4 8 10M38 20l-1 16-6 3" />
+        </>
+      ) : (
+        <>
+          <circle cx="20" cy="14" r="6" />
+          <path d="M16 32l4-9 14-3 5 5-10 8 7 8M24 21l-2 8-6 3" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function BrakePedal() {
+  return (
+    <svg
+      viewBox="0 0 48 36"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+    >
+      <rect x="2" y="2" width="44" height="32" rx="6" />
+      {Array.from({ length: 12 }, (_, i) => (
+        <circle
+          key={i}
+          cx={10.5 + 9 * (i % 4)}
+          cy={9 + 9 * Math.floor(i / 4)}
+          r="2.3"
+        />
+      ))}
+    </svg>
+  );
+}
+
 function App() {
   const [, update] = useReducer((n) => n + 1, 0);
   g.refresh = update;
@@ -315,7 +372,7 @@ function App() {
               : g.drive.tipped
                 ? "Overturned · recover ↺"
                 : "";
-  let touch = (k: string, s: string, label: string) => (
+  let touch = (k: string, s: React.ReactNode, label: string) => (
     <button
       aria-label={label}
       onContextMenu={(e) => e.preventDefault()}
@@ -359,11 +416,7 @@ function App() {
                 }
                 onClick={() => music.toggleSpeaker()}
               >
-                {music.active ? (
-                  <Volume2 size={21} />
-                ) : (
-                  <VolumeX size={21} />
-                )}
+                {music.active ? <Volume2 size={21} /> : <VolumeX size={21} />}
               </button>
               {icon("Settings", Settings2, go("settings"))}
             </div>
@@ -543,20 +596,20 @@ function App() {
                     : ""}
           </div>
           <div className="touch">
-            <div>
-              {touch("a", "◀", "Steer left")}
-              {touch("d", "▶", "Steer right")}
+            <div className="steering">
+              {touch("a", <ArrowBigLeft />, "Steer left")}
+              {touch("d", <ArrowBigRight />, "Steer right")}
             </div>
-            {[1, 2, 5, 6].includes(p.car) && (
-              <div className="stunts">
-                {touch("controlleft", "↶", "Wheelie")}
-                {touch("shiftleft", "↷", "Stoppie")}
-              </div>
-            )}
-            <div>
-              {touch(" ", "P", "Handbrake")}
-              {touch("s", "▼", "Brake or reverse")}
-              {touch("w", "▲", "Accelerate")}
+            <div className="pedals">
+              {[1, 2, 5, 6].includes(p.car) && (
+                <div className="stunts">
+                  {touch("shiftleft", <StuntIcon />, "Stoppie")}
+                  {touch("controlleft", <StuntIcon wheelie />, "Wheelie")}
+                </div>
+              )}
+              {touch("w", <ArrowBigUp />, "Accelerate")}
+              {touch(" ", <BrakePedal />, "Handbrake")}
+              {touch("s", <ArrowBigDown />, "Brake or reverse")}
             </div>
           </div>
         </>
@@ -1183,8 +1236,10 @@ function App() {
                 Esc　Pause or return
               </p>
               <p>
-                On touchscreens, hold the arrows to drive, P to brake, ↶ for a
-                wheelie and ↷ for a stoppie. Use landscape orientation to play.
+                In landscape, steer with the left arrows. Hold ↑ to accelerate
+                or ↓ to brake and reverse. The dotted pedal is the handbrake. On
+                supported vehicles, hold the left rider for a stoppie or the
+                right rider for a wheelie.
               </p>
             </>
           )}

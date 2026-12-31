@@ -10,13 +10,30 @@ with sync_playwright() as api:
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.goto(os.getenv("GAME_URL","http://localhost:3000"))
     page.wait_for_function("!!window.game")
-    for width,height in [(640,360),(844,390),(1024,768)]:
+    session = page.context.new_cdp_session(page)
+    for width,height in [(568,320),(640,360),(844,390),(1024,768),(1366,1024)]:
         page.set_viewport_size({"width":width,"height":height})
         page.evaluate("game.event=3;game.eventCar=1;game.startRace()")
         page.wait_for_selector(".stunts")
         assert page.evaluate("""()=>{let buttons=[...document.querySelectorAll('.touch button')];
           return buttons.length===7 && buttons.every(b=>{const r=b.getBoundingClientRect();
             return r.width>=44 && r.height>=44 && b===document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)})}""")
+        controls = page.evaluate("""()=>Object.fromEntries([...document.querySelectorAll('.touch button')].map(b=>{
+          const r=b.getBoundingClientRect();
+          return [b.ariaLabel,{x:r.x+r.width/2,y:r.y+r.height/2}];
+        }))""")
+        assert controls["Stoppie"]["x"] < controls["Wheelie"]["x"] < controls["Accelerate"]["x"]
+        assert controls["Accelerate"]["y"] < controls["Brake or reverse"]["y"]
+        assert controls["Accelerate"]["x"] == controls["Brake or reverse"]["x"]
+        assert controls["Handbrake"]["y"] == controls["Steer left"]["y"]
+        assert page.evaluate("""()=>document.querySelector('.speed').getBoundingClientRect().bottom <=
+            document.querySelector('.pedals').getBoundingClientRect().top""")
+        for stunt,key in [("Wheelie","controlleft"),("Stoppie","shiftleft"),("Handbrake"," ")]:
+            points = [dict(controls[name],id=i) for i,name in enumerate(["Steer left","Accelerate",stunt])]
+            session.send("Input.dispatchTouchEvent",dict(type="touchStart",touchPoints=points))
+            assert page.evaluate("k=>['a','w',k].every(x=>game.keys.has(x))",key)
+            session.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
+            assert page.evaluate("()=>game.keys.size===0")
         print("Touch hit targets",width,height,flush=True)
     checks=page.evaluate("""()=>{
       const g=game;

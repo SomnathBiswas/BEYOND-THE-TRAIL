@@ -42,7 +42,7 @@ Open port 3000 in a browser with hardware acceleration. Start with Low graphics 
 
 Off-road, forward acceleration and top speed drop to 80% of road values. Excess speed tapers off over up to two seconds. Bridges retain road performance.
 
-Touch controls appear on coarse pointers and narrow screens. Hold the arrows to drive, P to brake and ↶ or ↷ for a wheelie or stoppie on supported vehicles. Landscape is required on phones and tablets. Turning upright pauses gameplay. Rotate back and tap Resume. In photo mode drag the scenery and choose Capture photo for a PNG without the interface.
+Touch controls appear on coarse pointers and narrow screens. Steer on the left. On the right, hold ↑ to accelerate and ↓ to brake or reverse. The dotted pedal is the handbrake. Above it, the left rider triggers a stoppie and the right rider a wheelie on supported vehicles. Landscape is required on phones and tablets. Turning upright pauses gameplay. Rotate back and tap Resume. In photo mode drag the scenery and choose Capture photo for a PNG without the interface.
 
 ## Progress
 
