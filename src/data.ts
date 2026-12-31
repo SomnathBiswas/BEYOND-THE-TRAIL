@@ -1,3 +1,4 @@
+import { profileText } from "./storage.ts";
 export const regions = [
   "Alpine Forest",
   "Golden Countryside",
@@ -72,6 +73,7 @@ export const vehicles = [
   clearance: [34, 30, 25, 28, 24, 32, 70, 52][i],
   traction: [95, 78, 81, 85, 83, 76, 99, 100][i],
   mass: [1600, 140, 380, 2200, 800, 220, 4000, 3100][i],
+  wading: [0.7, 0.34, 0.48, 0.63, 0.32, 0.4, 0.9, 1][i],
   spring: [19, 26, 22, 16, 21, 24, 14, 18][i],
 }));
 export function normalizePaint(p: Save) {
@@ -130,6 +132,7 @@ export function fresh() {
     dist: 0,
     mud: 0,
     wild: 0,
+    racePayments: [] as { time: number; amount: number }[],
     xp: 0,
     cash: 0,
     seen: {} as Record<string, string>,
@@ -141,8 +144,9 @@ export type Save = ReturnType<typeof fresh>;
 export function read(box: boolean) {
   let p = fresh();
   try {
-    let q = JSON.parse(localStorage.getItem("trail1" + box) || "null");
+    let q = JSON.parse(profileText(box) || "null");
     if (q?.version === 1) {
+      q.racePayments ??= [];
       q.ao ??= true;
       q.rays ??= true;
       q.motionBlur ??= false;
@@ -155,6 +159,17 @@ export function read(box: boolean) {
         (k) =>
           typeof q[k] === typeof p[k as keyof Save] &&
           (typeof q[k] !== "number" || Number.isFinite(q[k])),
+      ) &&
+      Array.isArray(q.racePayments) &&
+      q.racePayments.length <= 60 &&
+      q.racePayments.every(
+        (entry: { time: number; amount: number }) =>
+          entry &&
+          Number.isSafeInteger(entry.time) &&
+          entry.time > 0 &&
+          Number.isInteger(entry.amount) &&
+          entry.amount >= 10 &&
+          entry.amount <= 100,
       ) &&
       Number.isSafeInteger(q.xp) &&
       q.xp >= 0 &&
@@ -173,6 +188,26 @@ export function read(box: boolean) {
       weather[q.sky] &&
       Array.isArray(q.badges) &&
       q.seen &&
+      !Array.isArray(q.seen) &&
+      Object.values(q.seen).every((value) => typeof value === "string") &&
+      q.badges.every((value: unknown) => typeof value === "string") &&
+      Number.isSafeInteger(q.seed) &&
+      [0, 1, 2, 3].includes(q.livery) &&
+      q.zoom >= 3 &&
+      q.zoom <= 22 &&
+      q.sensitivity >= 0.25 &&
+      q.sensitivity <= 2 &&
+      q.rate >= 0.5 &&
+      q.rate <= 10 &&
+      q.wind >= 0 &&
+      q.wind <= 2 &&
+      q.fog >= 0.7 &&
+      q.fog <= 2 &&
+      q.intensity >= 0 &&
+      q.intensity <= 1.5 &&
+      q.dof >= 0 &&
+      q.dof <= 1.5 &&
+      [q.master, q.motor, q.ambient].every((n) => n >= 0 && n <= 1) &&
       [0, 1, 2, 3].includes(q.quality)
     ) {
       normalizePaint(q);

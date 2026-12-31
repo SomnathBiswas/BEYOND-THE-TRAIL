@@ -491,3 +491,92 @@ test("releasing tilt restores the incline after 48 ticks", () => {
   }
   d.world.free();
 });
+test("inverted landings crash and recovery repairs the damage", () => {
+  const d = new Drive(),
+    p = { ...fresh(), car: 1 },
+    land = new Land(42);
+  land.ground = () => 0;
+  d.reset(p, land);
+  d.y = 160;
+  for (let i = 0; i < 270 && !d.tipped; i++)
+    d.step(p, land, new Set(["controlleft"]));
+  assert.equal(d.tipped, true);
+  assert.equal(d.damage, 1);
+  d.reset(p, land);
+  assert.equal(d.damage, 0);
+  assert.equal(d.tipped, false);
+  d.world.free();
+});
+test("deep water slows low vehicles while a high vehicle can ford", () => {
+  const d = new Drive(),
+    land = new Land(42);
+  land.ground = () => 4.42;
+  land.surface = () => "water";
+  land.channel = () => 0;
+  for (const car of [4, 6]) {
+    const p = { ...fresh(), car };
+    d.reset(p, land);
+    d.step(p, land, new Set(["w"]));
+    assert.equal(d.flooded, car === 4);
+  }
+  d.world.free();
+});
+test("invalid stored settings cannot poison rendering or audio", () => {
+  for (const invalid of [
+    { fog: -1 },
+    { livery: 99 },
+    { zoom: 0 },
+    { master: 50 },
+    { seen: [] },
+    { badges: [5] },
+  ]) {
+    globalThis.localStorage = {
+      getItem: () => JSON.stringify({ ...fresh(), started: true, ...invalid }),
+    };
+    assert.equal(read(false).started, false);
+  }
+});
+
+test("race bodies block a rear pass, allow a clear lane and a high jump", async () => {
+  const { Race } = await import("../src/race.ts");
+  const t = new Land(42);
+  t.ground = () => 0;
+  t.road = () => 0;
+  t.surface = () => "dry";
+  const d = new Drive();
+  for (const [lane, height, pass] of [
+    [0, 0, false],
+    [3, 0, true],
+    [0, 6, true],
+  ]) {
+    const p = { ...fresh(), x: lane };
+    const race = new Race(
+      1,
+      [{ x: 0, z: -100 }],
+      60,
+      1,
+      { x: lane, z: 0 },
+      27,
+      () => 0,
+      0,
+    );
+    race.countdown = 0;
+    const bot = race.racers[1];
+    for (const b of race.racers.slice(2)) b.out = true;
+    bot.x = bot.lane = 0;
+    bot.z = -6;
+    bot.speed = bot.accel = 0;
+    d.reset(p, t);
+    d.y = height;
+    d.body.setLinvel({ x: 0, y: 0, z: -25 }, true);
+    for (let i = 0; i < 24; i++) {
+      bot.fromX = bot.x;
+      bot.fromZ = bot.z;
+      d.step(p, t, new Set(), race);
+      assert.ok(Number.isFinite(p.z));
+    }
+    assert.equal(p.z < bot.z, pass);
+    if (!pass) assert.ok(bot.z < -6);
+  }
+  d.world.free();
+});

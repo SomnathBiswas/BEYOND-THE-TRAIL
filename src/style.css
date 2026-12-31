@@ -1237,3 +1237,41 @@ section[data-page="results"] {
   opacity: 0;
   cursor: pointer;
 }
+
+.driveWarning {
+  position: absolute;
+  pointer-events: none;
+  top: calc(var(--top) + 60px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #371918ed;
+  color: #ffcd89;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.damage {
+  color: #ffbc85;
+  font-size: 12px;
+}
+.personalBest {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: clamp(12px, 1.7vw, 17px);
+}
+@media (any-pointer: coarse), (max-width: 720px) {
+  .touch .stunts button {
+    width: clamp(44px, 10vw, 62px);
+    height: clamp(44px, 10vw, 62px);
+    font-size: 25px;
+  }
+  .touch:has(.stunts) {
+    --size: clamp(44px, min(11vw, 16dvh), 78px);
+    gap: 4px;
+  }
+  body:has(.stunts) .hint:not(:empty),
+  body:has(.driveWarning) .hint:not(:empty) {
+    display: none;
+  }
+}

@@ -1,3 +1,6 @@
+import { Traffic } from "./traffic.ts";
+import type { Race } from "./race.ts";
+import { surfaceGrip } from "./grip.ts";
 import R from "@dimforge/rapier3d-compat";
 import { clamp, vehicles, type Save } from "./data.ts";
 import type { Land } from "./world";
@@ -9,6 +12,7 @@ export class Drive {
       .lockRotations()
       .setCcdEnabled(true),
   );
+  traffic?: Traffic;
   obstacles: R.Collider[] = [];
   fourWheel = true;
   locked = false;
@@ -24,6 +28,20 @@ export class Drive {
   pitch = 0;
   stuntLift = 0;
   leanUnits = 0;
+  damage = 0;
+  airTicks = 0;
+  flooded = false;
+
+  impact(severity: number) {
+    this.damage = clamp(this.damage + severity);
+    const velocity = this.body.linvel();
+    const retain = 1 - clamp(severity);
+    this.body.setLinvel(
+      { x: velocity.x * retain, y: 0, z: velocity.z * retain },
+      true,
+    );
+    this.speed *= retain;
+  }
   roll = 0;
   steer = 0;
   hit = false;
@@ -31,12 +49,14 @@ export class Drive {
   lastZ = Infinity;
   reset(p: Save, t: Land) {
     this.stuntLift = 0;
-    this.leanUnits = 0;
+    this.leanUnits = this.damage = this.airTicks = 0;
+    this.flooded = false;
     this.travel.fill(0);
     this.rebound.fill(0);
     this.tipped = false;
     this.slip = this.spin = 0;
     this.hit = false;
+    this.traffic = undefined;
     this.world.free();
     this.world = new R.World({ x: 0, y: 0, z: 0 });
     this.body = this.world.createRigidBody(
@@ -46,9 +66,9 @@ export class Drive {
         .setCcdEnabled(true),
     );
     this.world.createCollider(
-      R.ColliderDesc.ball([1, 5].includes(p.car) ? 0.42 : 1.05).setMass(
-        vehicles[p.car].mass,
-      ),
+      R.ColliderDesc.ball([1, 5].includes(p.car) ? 0.42 : 1.05)
+        .setCollisionGroups(0x00010001)
+        .setMass(vehicles[p.car].mass),
       this.body,
     );
     this.obstacles = [];
@@ -59,7 +79,7 @@ export class Drive {
     this.speed = this.vy = this.pitch = this.roll = this.steer = 0;
     this.y = t.ground(p.x, p.z);
   }
-  step(p: Save, t: Land, keys: Set<string>) {
+  step(p: Save, t: Land, keys: Set<string>, race?: Race) {
     const dt = 1 / 60,
       v = vehicles[p.car],
       { x, z } = p;
@@ -77,11 +97,9 @@ export class Drive {
           if (Math.hypot(b.x - x, b.z - z) < 50)
             this.obstacles.push(
               this.world.createCollider(
-                R.ColliderDesc.ball(b.r).setTranslation(
-                  b.x - t.ox,
-                  0,
-                  b.z - t.oz,
-                ),
+                R.ColliderDesc.ball(b.r)
+                  .setCollisionGroups(0x00010001)
+                  .setTranslation(b.x - t.ox, 0, b.z - t.oz),
               ),
             );
       this.lastX = x;
@@ -98,6 +116,8 @@ export class Drive {
       down("d") -
       down("a") +
       (pad && Math.abs(pad.axes[0]) > 0.15 ? pad.axes[0] : 0);
+    gas = clamp(gas, -1, 1);
+    turn = clamp(turn, -1, 1);
     let b = t.biome(x, z),
       off = t.path(x, z) > 4,
       rain = p.sky >= 3 && p.sky <= 5;
@@ -117,31 +137,15 @@ export class Drive {
             ? 1.4
             : 1.32;
     const halfWidth = bike ? 0 : p.car === 2 ? 0.58 : p.car === 6 ? 1.28 : 0.99;
-    const wet = rain ? clamp(p.intensity) : 0;
     const patch = t.surface(x, z);
-    const surface =
-      patch === "water"
-        ? 0.54
-        : patch === "mud"
-          ? 0.41
-          : patch === "sand"
-            ? 0.52
-            : patch === "wood"
-              ? 0.96 - 0.24 * wet
-              : b === 3
-                ? 0.48
-                : b === 2
-                  ? 0.68
-                  : off
-                    ? (b === 4 ? 0.55 : 0.8) - 0.31 * wet
-                    : 1 - 0.23 * wet;
+    const surface = surfaceGrip(patch, b, off, rain, p.intensity);
     const grip =
       v.grip * surface * (p.sky === 7 ? 0.72 : 1) * (brake ? 0.18 : 1);
     const contact = this.y <= t.ground(x, z) + 0.14;
     this.steer += (turn - this.steer) * (p.car === 7 ? 0.29 : 0.13);
     if (!contact && turn) {
       // Rotate the vehicle in flight without redirecting its momentum.
-      p.yaw += clamp(turn, -1, 1) * dt * (bike ? 1.45 : 0.88);
+      p.yaw += clamp(turn, -1, 1) * dt * (bike ? 0.85 : 0.55);
     }
     if (contact)
       p.yaw +=
@@ -193,6 +197,37 @@ export class Drive {
       }
     }
     const grounded = contacts > 0 && contact;
+    // A sustained flight must end wheels down. Ignore tiny terrain hops.
+    if (!contact) this.airTicks++;
+    else {
+      if (this.airTicks >= 12) {
+        const landing = Math.abs(
+          Math.atan2(
+            Math.sin(this.pitch - Math.atan(slope)),
+            Math.cos(this.pitch - Math.atan(slope)),
+          ),
+        );
+        if (landing > Math.PI / 2) {
+          this.tipped = true;
+          this.roll = Math.PI;
+          this.impact(1);
+          this.y = t.ground(x, z);
+          return 0;
+        }
+        if (landing > Math.PI / 3 || this.vy < -13) {
+          this.impact(0.32);
+          s *= 0.68;
+          lat *= 0.68;
+        }
+        this.leanUnits = (((this.leanUnits % 1920) + 2880) % 1920) - 960;
+      }
+      this.airTicks = 0;
+    }
+    this.flooded =
+      contact &&
+      patch === "water" &&
+      Math.abs(t.channel(x, z)) < 5.6 &&
+      5 - this.y > v.wading;
     const allDrive = this.fourWheel && !bike;
     // Open axles are limited by the lighter wheel. Locked axles share torque.
     const [fl, fr, rl, rr] = this.loads;
@@ -227,10 +262,19 @@ export class Drive {
     this.stuntLift = grounded ? halfLength * Math.abs(Math.sin(offset)) : 0;
     if (grounded) {
       const factor = off && patch !== "wood" ? 0.8 : 1;
-      const top = v.speed * factor;
+      // Carrying too much speed through a tight turn costs more on low-grip tyres.
+      const corner = clamp((Math.abs(s) - 18) / 18) * Math.abs(this.steer);
+      const cornerDrag = corner * corner * clamp(1 - grip / 12) * 0.28;
+      const top =
+        v.speed * factor * (1 - this.damage * 0.35) * (1 - cornerDrag);
+      const grade = Math.sin(angle);
+      const brakeForce = 17 * clamp(Math.sqrt(1600 / v.mass), 0.74, 1.22);
       const braking = gas * s < 0;
       const force =
-        gas * (braking ? 17 * Math.sqrt(surface) : v.accel * power * factor);
+        gas *
+        (braking
+          ? brakeForce * Math.sqrt(surface)
+          : v.accel * power * factor * (1 - this.damage * 0.45));
       // Preserve momentum at the start of a climb, progressively reducing
       // the sustainable speed and increasing uphill resistance.
       const ceiling = Math.max(top, s - v.speed * 0.1 * dt);
@@ -241,6 +285,24 @@ export class Drive {
         s =
           loss === 1 ? 0 : Math.sign(s) * Math.max(0, Math.abs(s) - drag * dt);
       }
+      if (this.flooded) s *= 0.92;
+      // Roll back when the climb stalls. Braking holds the vehicle.
+      if (
+        !brake &&
+        Math.abs(this.speed) < 0.35 &&
+        Math.hypot(velocity.x, velocity.z) < 0.35 &&
+        Math.abs(s) < 0.35 &&
+        Math.abs(angle) > (Math.PI * 56) / 180
+      )
+        s = -Math.sign(grade) * 0.4;
+      if (
+        !brake &&
+        !gas &&
+        s * grade < 0 &&
+        Math.abs(s) < top &&
+        Math.abs(grade) > 0.05
+      )
+        s = clamp(s - grade * 3 * dt, -8, top);
       // Retain 40% of the original 5/s handbrake damping.
       if (brake) s *= 1 - 2 * dt;
       lat *= 1 - grip * dt;
@@ -260,7 +322,12 @@ export class Drive {
       { x: a * s + c * lat, y: 0, z: -c * s + a * lat },
       true,
     );
+    if (race && race.mode !== 2) {
+      this.traffic ??= new Traffic(this.world, this.body, race);
+      this.traffic.prepare(t, p.yaw, this.y > t.ground(x, z) + 1.5);
+    }
     this.world.step();
+    this.traffic?.finish(t);
     let q = this.body.translation();
     p.x = q.x + t.ox;
     p.z = q.z + t.oz;
@@ -279,6 +346,8 @@ export class Drive {
     }
     this.hit = Math.abs(s) > 2 && distance < Math.abs(s) * dt * 0.45;
     this.speed = this.hit ? 0 : s;
+    if (this.hit && Math.abs(s) > 10)
+      this.impact(Math.min(0.4, Math.abs(s) / 100));
     this.vy -= 19 * dt;
     this.y += this.vy * dt;
     let g = t.ground(p.x, p.z);

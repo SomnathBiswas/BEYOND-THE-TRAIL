@@ -1,3 +1,4 @@
+import { openProfiles, storageWarning } from "./storage";
 import { modes, difficulties, distance } from "./race";
 import { useEffect, useRef, useReducer } from "react";
 import { createRoot } from "react-dom/client";
@@ -92,6 +93,14 @@ function Mini() {
           c.arc(r.x - p.x, r.z - p.z, 6 / s, 0, 7);
           c.fill();
         }
+      const ghost = g.race.ghostPoint;
+      if (ghost) {
+        c.strokeStyle = "#e8b0ff";
+        c.lineWidth = 4 / s;
+        c.beginPath();
+        c.arc(ghost.x - p.x, ghost.z - p.z, 10 / s, 0, 7);
+        c.stroke();
+      }
       const { target, upcoming, gates } = g.race;
       for (const gate of [upcoming, target]) {
         if (!gate) continue;
@@ -285,6 +294,21 @@ function App() {
   );
   let name = regions[g.region],
     speed = Math.round(Math.abs(g.drive.speed) * 3.6);
+  const warning = race?.repairTicks
+    ? "Repairing · " + (race.repairTicks / 60).toFixed(1) + " s"
+    : race?.launchDelay
+      ? "False start · 0.5 s hold"
+      : race?.countdown && g.keys.has("w")
+        ? "Release throttle before GO"
+        : race && race.offCourse > 8
+          ? "Off course · return to road"
+          : race && race.wrongWay >= 30
+            ? "Wrong way"
+            : g.drive.flooded
+              ? "Deep water · find a bridge"
+              : g.drive.tipped
+                ? "Overturned · recover ↺"
+                : "";
   let touch = (k: string, s: string, label: string) => (
     <button
       aria-label={label}
@@ -303,6 +327,9 @@ function App() {
   );
   return (
     <>
+      {home && storageWarning && (
+        <div className="driveWarning">{storageWarning}</div>
+      )}
       {home && (
         <>
           <div className="shade rallyShade" />
@@ -425,8 +452,15 @@ function App() {
               {icon("Pause", Pause, go("pause"))}
             </div>
           </header>
+          {warning && (
+            <div className="driveWarning" role="status">
+              {warning}
+            </div>
+          )}
           {race?.countdown ? (
             <div className="countIn">{Math.ceil(race.countdown / 60)}</div>
+          ) : race && race.elapsed < 22 && !race.launchDelay ? (
+            <div className="countIn">GO</div>
           ) : null}
           {!race && (
             <div className="compass">
@@ -453,16 +487,23 @@ function App() {
             </button>
           )}
           <div className="speed">
+            {g.drive.damage > 0 && (
+              <div className="damage">
+                Damage {Math.round(g.drive.damage * 100)}% · ↺
+              </div>
+            )}
             <strong>{speed}</strong> km/h　
             {g.drive.speed < 0 ? "R" : 1 + Math.floor(speed / 32)}
             <br />
-            {race
-              ? race.mode === 2
-                ? "Time Trial"
-                : race.racers.filter((r) => r.out).length + " out"
-              : (g.session / 1000).toFixed(2) +
-                " km · " +
-                (g.box ? "Sandbox" : "Lv " + level(p))}
+            {race?.practice
+              ? "Practice"
+              : race
+                ? race.mode === 2
+                  ? "Time Trial"
+                  : race.racers.filter((r) => r.out).length + " out"
+                : (g.session / 1000).toFixed(2) +
+                  " km · " +
+                  (g.box ? "Sandbox" : "Lv " + level(p))}
           </div>
           <div className="hint">
             {g.drive.tipped || g.stuck > 100
@@ -484,6 +525,12 @@ function App() {
               {touch("a", "◀", "Steer left")}
               {touch("d", "▶", "Steer right")}
             </div>
+            {[1, 2, 5, 6].includes(p.car) && (
+              <div className="stunts">
+                {touch("controlleft", "↶", "Wheelie")}
+                {touch("shiftleft", "↷", "Stoppie")}
+              </div>
+            )}
             <div>
               {touch(" ", "P", "Handbrake")}
               {touch("s", "▼", "Brake or reverse")}
@@ -607,11 +654,12 @@ function App() {
               ) : (
                 <>
                   <p className="rules">
+                    Pausing makes this a practice run.{" "}
                     {g.event === 2
-                      ? "Get 60 seconds per kilometre of road. Reach the red finish on dry land. Use bridges to cross water."
+                      ? "60 s per road kilometre. Stay dry and use bridges."
                       : g.event === 1
-                        ? "Race five bots for the podium. Pass yellow gates in order, then cross the red finish."
-                        : "Beat five bots. Each yellow gate resets your 15 seconds. Reach the red finish first or be the last racer left."}
+                        ? "Stay near the road and pass yellow gates in order. Finish in the top three."
+                        : "Stay near the road. Get 15 s per gate. Finish first or be the last racer left."}
                   </p>
                   {g.event !== 2 && (
                     <>
@@ -643,11 +691,7 @@ function App() {
                       g.eventCar = n;
                     },
                   )}
-                  <button
-                    className="primary"
-
-                    onClick={() => g.startRace()}
-                  >
+                  <button className="primary" onClick={() => g.startRace()}>
                     {g.event === 2 ? "Start trial" : "Start race"}
                     <ArrowRight />
                   </button>
@@ -666,6 +710,21 @@ function App() {
                   <CarFront size={18} />
                   {v.name}　/　{regions[g.start]}
                 </div>
+                {race.rewardLimited && (
+                  <div className="personalBest">Reward limit · best saved</div>
+                )}
+                {race.practice && (
+                  <div className="personalBest">
+                    {race.practice} · Practice only
+                  </div>
+                )}
+                {!race.practice && race.best > 0 && (
+                  <div className="personalBest">
+                    Local best {(race.best / 60).toFixed(2)} s
+                    {race.reward > 0 &&
+                      ` · +${race.reward} XP · +${race.reward / 2} credits`}
+                  </div>
+                )}
                 <div className="raceStats">
                   <span>
                     Time<strong>{(race.elapsed / 60).toFixed(2)}s</strong>
@@ -765,7 +824,15 @@ function App() {
               <button className="primary" onClick={go("play")}>
                 Resume
               </button>
-              <button onClick={() => g.recover()}>Return to last gate</button>
+              <p>Practice · Restart for rewards and records</p>
+              <button
+                disabled={
+                  !!(race.countdown || race.launchDelay || race.repairTicks)
+                }
+                onClick={() => g.recover()}
+              >
+                Repair at last gate · 2 s
+              </button>
               <button onClick={() => g.startRace(true)}>Restart race</button>
               <button onClick={() => g.leaveRace()}>Quit race</button>
             </>
@@ -873,7 +940,8 @@ function App() {
                       type="number"
                       value={p.seed}
                       onChange={(e) => {
-                        p.seed = +e.target.value;
+                        const seed = Number(e.target.value);
+                        if (Number.isSafeInteger(seed)) p.seed = seed;
                         update();
                       }}
                     />
@@ -916,7 +984,7 @@ function App() {
               {slider("dof", "Depth of field", 0, 1.5, 0.05)}
               {slider("zoom", "Distance", 3, 22)}
               {slider("fov", "Field of view", 32, 90, 1)}
-              {world}
+              {!race && world}
               <button
                 onClick={() => {
                   let a = document.createElement("a");
@@ -1056,8 +1124,8 @@ function App() {
                 Esc　Pause or return
               </p>
               <p>
-                On touchscreens, hold the arrows to drive and P to brake. Use
-                landscape orientation to play.
+                On touchscreens, hold the arrows to drive, P to brake, ↶ for a
+                wheelie and ↷ for a stoppie. Use landscape orientation to play.
               </p>
             </>
           )}
@@ -1066,7 +1134,7 @@ function App() {
     </>
   );
 }
-R.init()
+Promise.all([R.init(), openProfiles()])
   .then(() => {
     g = new Engine();
     if (import.meta.env.DEV) Object.assign(window, { game: g });

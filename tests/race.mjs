@@ -138,3 +138,165 @@ test("trial time tracks the road, including bends and dry finish adjustment", ()
       assert.ok(Math.abs(seconds - metres * 0.06) <= 1 / 120 + 1e-8);
     }
 });
+test("grid starts level or behind, race detects wrong direction and sustained cuts", () => {
+  const r = make(1);
+  assert.ok(r.racers.slice(1).every((bot) => bot.z >= start.z));
+  for (let n = 1; n <= 35; n++) r.tick(t, { x: start.x, z: n / 5 }, false);
+  assert.equal(r.wrongWay, 35);
+  for (let n = 0; n < 90; n++)
+    r.tick(t, { x: start.x + 40, z: start.z }, false);
+  assert.equal(r.offCourse, 90);
+  r.tick(t, start, false);
+  assert.equal(r.offCourse, 0);
+});
+test("records pay once and load a matching ghost only for the same course", async () => {
+  const { Records } = await import("../src/records.ts");
+  const book = new Records(false);
+  const p = { seed: 42, xp: 0, cash: 0 };
+  const r = make(1);
+  for (const bot of r.racers.slice(1)) bot.pace = 3;
+  for (let i = 1; !r.result && i < 10000; i++) {
+    const z = -i * 0.3;
+    r.tick(t, { x: t.road(z), z }, false);
+  }
+  book.finish(r, p);
+  book.finish(r, p);
+  assert.equal(p.xp, 100);
+  assert.equal(p.cash, 50);
+  const retry = make(1);
+  book.load(retry, p.seed);
+  assert.equal(retry.best, r.elapsed);
+  assert.deepEqual(retry.ghostPoint, start);
+  const other = make(1);
+  other.gates[0].z -= 1;
+  book.load(other, p.seed);
+  assert.equal(other.best, 0);
+});
+test("a teleport cannot win a live race, but legitimate recovery keeps the clock", () => {
+  const r = new Race(2, [{ x: 0, z: -1000 }], 60, 1, start, 27, Math.random, 0);
+  r.countdown = 0;
+  r.tick(t, r.target, false);
+  assert.equal(r.player.place, 0);
+  assert.equal(r.player.out, true);
+  const race = make(3);
+  race.tick(t, { x: 1, z: 0 }, false);
+  const left = race.player.left;
+  race.tick(t, race.recover(), false);
+  assert.equal(race.player.left, left - 1);
+  assert.equal(race.eligible, true);
+});
+test("retries keep the same field and swap an opponent when changing vehicle", () => {
+  const first = new Race(1, [{ x: 0, z: -100 }], 60, 1, start, 27, () => 0, 0);
+  const next = new Race(1, first.gates, 60, 1, start, 36, () => 0.99, 1, first);
+  assert.deepEqual(
+    next.racers.map((r) => r.car),
+    [1, 0, 2, 3, 4, 5],
+  );
+});
+
+test("the first crossing wins even when two racers finish on the same tick", () => {
+  const r = new Race(
+    1,
+    [{ x: 0, z: -10 }],
+    60,
+    1,
+    { x: 0, z: -1.7 },
+    27,
+    () => 0,
+    0,
+  );
+  r.countdown = 0;
+  const bot = r.racers[1];
+  for (const b of r.racers.slice(2)) b.out = true;
+  r.moveBots(t);
+  bot.fromX = bot.x = 0;
+  bot.fromZ = -1.95;
+  bot.z = -2.1;
+  r.tick(t, { x: 0, z: -2.05 }, false);
+  assert.equal(bot.place, 1);
+  assert.equal(r.player.place, 2);
+});
+test("unrealistic scores from local storage are ignored", async () => {
+  const { Records } = await import("../src/records.ts");
+  const book = new Records(false),
+    r = make(2);
+  book.entries.push({
+    key: book.key(r, 42),
+    ticks: 1,
+    trace: [0, 0],
+    award: 40,
+  });
+  book.load(r, 42);
+  assert.equal(r.best, 0);
+  assert.equal(book.entries.length, 0);
+});
+
+test("ranked race clock retains long frames and flags interruptions", () => {
+  for (const fps of [5, 24, 30, 60, 120, 144]) {
+    const r = make(2);
+    let acc = 0;
+    for (let frame = 0; frame < fps * 10; frame++) {
+      acc += r.frameTime(1 / fps);
+      while (acc + 1e-10 >= 1 / 60) {
+        r.tick(t, start, false);
+        acc -= 1 / 60;
+      }
+    }
+    assert.equal(r.elapsed, 600);
+    assert.equal(r.player.left, 3000);
+    assert.ok(r.eligible);
+    r.frameTime(2);
+    assert.equal(r.eligible, false);
+  }
+});
+test("a high jump cannot collect a gate or a finish", () => {
+  for (const mode of [1, 2, 3]) {
+    const r = make(mode);
+    r.tick(t, r.target, false, 2);
+    assert.equal(r.player.next, 0);
+    r.tick(t, r.target, false, 0);
+    assert.equal(r.player.next, 1);
+  }
+});
+test("trial shortcuts consume the same grace distance as races", () => {
+  const r = make(2);
+  for (let i = 0; i < 50; i++) r.tick(t, { x: i * 0.9, z: 0 }, false, 3);
+  assert.equal(r.mustRecover, true);
+  r.recover();
+  assert.equal(r.repairTicks, 120);
+  assert.equal(r.mustRecover, false);
+});
+test("rewards cannot be duplicated across cars, paused or farmed past the limit", async () => {
+  const { Records } = await import("../src/records.ts");
+  const book = new Records(false);
+  const p = { seed: 42, xp: 0, cash: 0 };
+  const r = make(2);
+  for (let i = 1; !r.result && i <= 3600; i++) {
+    const z = -i * 0.4;
+    r.tick(t, { x: t.road(z), z }, false);
+  }
+  assert.equal(r.result, "Trial complete");
+  book.finish(r, p);
+  assert.equal(p.xp, 40);
+  r.player.car = 4;
+  book.finish(r, p);
+  assert.equal(p.xp, 40);
+  p.racePayments = Array.from({ length: 6 }, () => ({
+    amount: 100,
+    time: Date.now(),
+  }));
+  p.seed = 7;
+  book.finish(r, p);
+  assert.ok(r.rewardLimited);
+  assert.equal(p.xp, 40);
+  r.unrank("Paused");
+  p.racePayments = [];
+  book.finish(r, p);
+  assert.equal(p.xp, 40);
+});
+test("collision mass range is bounded, braking still uses the vehicle spec", async () => {
+  const { raceMass } = await import("../src/traffic.ts");
+  const masses = vehicles.map((_, i) => raceMass(i));
+  assert.ok(Math.max(...masses) / Math.min(...masses) <= 2.5);
+  assert.equal(vehicles[6].mass, 4000);
+});
