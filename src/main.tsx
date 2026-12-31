@@ -41,6 +41,8 @@ import "@fontsource/barlow/600.css";
 import "@fontsource/barlow/800.css";
 import "@fontsource/barlow-condensed/800-italic.css";
 import "./style.css";
+import { MenuMusic } from "./menuMusic";
+import { useState } from "react";
 let g: Engine;
 const clock = (h: number) =>
   [Math.floor(h), Math.floor((h % 1) * 60)]
@@ -169,6 +171,10 @@ function Mini() {
 function App() {
   const [, update] = useReducer((n) => n + 1, 0);
   g.refresh = update;
+  const [music] = useState(() => new MenuMusic(update));
+  const inMenu = !g.active;
+  useEffect(() => music.listen(), [music]);
+  useEffect(() => music.enter(inMenu), [music, inMenu]);
   let p = g.p,
     race = g.race,
     gate = race?.target,
@@ -339,10 +345,25 @@ function App() {
               <span>RALLYGON　/　OFF-ROAD</span>
             </div>
             <div>
-              {icon("Toggle audio", p.mute ? VolumeX : Volume2, () => {
-                p.mute = !p.mute;
-                g.sound.start();
-              })}
+              <button
+                className="icon"
+                aria-label="Menu music"
+                aria-pressed={music.enabled}
+                title={
+                  music.unavailable
+                    ? "Menu music unavailable"
+                    : music.enabled
+                      ? "Mute menu music"
+                      : "Enable menu music"
+                }
+                onClick={() => music.set(!music.enabled, music.volume)}
+              >
+                {music.enabled && !music.unavailable && music.volume ? (
+                  <Volume2 size={21} />
+                ) : (
+                  <VolumeX size={21} />
+                )}
+              </button>
               {icon("Settings", Settings2, go("settings"))}
             </div>
           </header>
@@ -1016,7 +1037,25 @@ function App() {
               {slider("fov", "Field of view", 35, 92, 1)}
               {slider("zoom", "Chase distance", 4, 13)}
               {slider("sensitivity", "Sensitivity", 0.25, 2)}
-              {toggle("mute", "Mute")}
+              <button
+                className="row"
+                onClick={() => music.set(!music.enabled, music.volume)}
+              >
+                Menu music<b>{music.enabled ? "On" : "Off"}</b>
+              </button>
+              <label>
+                Music volume <b>{music.volume}%</b>
+                <input
+                  type="range"
+                  aria-label="Music volume"
+                  min="0"
+                  max="100"
+                  value={music.volume}
+                  onChange={(e) => music.set(music.enabled, +e.target.value)}
+                />
+              </label>
+              {music.unavailable && <p>Menu music unavailable</p>}
+              {toggle("mute", "Mute game sounds")}
               {g.haptics.supported && (
                 <button
                   className="row"
@@ -1076,6 +1115,23 @@ function App() {
               >
                 Reset profile
               </button>
+              <details className="musicCredits">
+                <summary>Music Credits</summary>
+                <p>
+                  Song: Tobu - Faster
+                  <br />
+                  Music provided by NoCopyrightSounds
+                  <br />
+                  Free Download/Stream:{" "}
+                  <a
+                    href="https://ncs.io/tfaster/8k6q2pr"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    https://ncs.io/tfaster/8k6q2pr
+                  </a>
+                </p>
+              </details>
             </>
           )}
           {page === "achievements" && (

@@ -1275,3 +1275,6 @@ section[data-page="results"] {
     display: none;
   }
 }
+
+.musicCredits summary { cursor: pointer; padding: 12px 0; }
+.musicCredits a { color: inherit; overflow-wrap: anywhere; }

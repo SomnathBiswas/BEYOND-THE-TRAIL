@@ -60,3 +60,11 @@ Deploy dist/ as the site root. Netlify configuration is provided. On Vercel choo
 ## Structure
 
 The engine owns animation and simulation. React reads it for menus and HUD. Terrain sampling is shared between the mesh, navigation and driving code. Vehicle meshes are generated in src/car.ts with customizable materials. Run npm run models to regenerate the eight standalone GLB exports. See DEVELOPMENT_STATUS.md, TESTING.md and ASSETS.md for scope, measurements and attribution.
+
+### Optional menu music
+
+The repository ships without Tobu - Faster. Obtain written game-use and web distribution clearance for the instrumental before adding it. With clearance, place the authorized MP3 at `src/licensed/faster.mp3` before starting Vite or building. This path is ignored by Git. **A build made with the file present will publish the audio.** Without it, the menu stays silent and Settings reports that music is unavailable.
+
+The home speaker and Settings control menu music independently of game sounds. Preferences use `rallygon.menuMusic` in localStorage. Music Credits are in Settings.
+
+To run the Chromium playback test in a clean checkout, create a temporary silent fixture with `mkdir -p src/licensed` and `ffmpeg -n -f lavfi -i anullsrc -t 1 src/licensed/faster.mp3`. Start Vite on port 3037 and run `python3 tests/music.py` with Python Playwright installed. Remove the silent fixture before building.
