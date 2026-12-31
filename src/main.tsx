@@ -1041,13 +1041,13 @@ function App() {
                 className="row"
                 onClick={() => music.set(!music.enabled, music.volume)}
               >
-                Menu music<b>{music.enabled ? "On" : "Off"}</b>
+                Background Music<b>{music.enabled ? "On" : "Off"}</b>
               </button>
               <label>
-                Music volume <b>{music.volume}%</b>
+                Music Volume <b>{music.volume}%</b>
                 <input
                   type="range"
-                  aria-label="Music volume"
+                  aria-label="Music Volume"
                   min="0"
                   max="100"
                   value={music.volume}
@@ -1118,17 +1118,19 @@ function App() {
               <details className="musicCredits">
                 <summary>Music Credits</summary>
                 <p>
-                  Song: Tobu - Faster
+                  <strong>Magic Space</strong>
                   <br />
-                  Music provided by NoCopyrightSounds
+                  Music by CodeManu
                   <br />
-                  Free Download/Stream:{" "}
+                  License: CC0 1.0 – Public Domain
+                  <br />
+                  Source:{" "}
                   <a
-                    href="https://ncs.io/tfaster/8k6q2pr"
+                    href="https://opengameart.org/content/magic-space"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    https://ncs.io/tfaster/8k6q2pr
+                    https://opengameart.org/content/magic-space
                   </a>
                 </p>
               </details>
